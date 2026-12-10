@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, note_dez, fair_badge, leer, seitenkopf with context %}
+{% block titel %}Test-Cockpit{% endblock %}
+{% block inhalt %}
+{% call seitenkopf('Test-Cockpit', 'Tests anlegen, Punkte per Tastatur eintragen, Noten live sehen.', 'clipboard-pen-line') %}
+  <button class="btn btn-primaer" onclick="document.getElementById('neu').classList.toggle('hidden'); document.getElementById('neu-titel').focus()">{{ icon('plus', 'h-4 w-4') }} Neuer Test</button>
+{% endcall %}
+
+<div id="neu" class="karte mb-6 hidden p-5">
+  <div class="karte-titel mb-4">{{ icon('file-plus-2', 'h-4 w-4 text-brand-600') }} Neuen Test anlegen</div>
+  <form method="post" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+    <div class="lg:col-span-2"><label class="feld-label">Titel</label><input id="neu-titel" name="titel" required class="feld" placeholder="z. B. Datenbanken – Normalformen"></div>
+    <div><label class="feld-label">Klasse</label><select name="klasse_id" class="feld">{% for k in alle_klassen %}<option value="{{ k.id }}" {{ 'selected' if k.id == kid }}>{{ k.name }}</option>{% endfor %}</select></div>
+    <div><label class="feld-label">Fach</label><select name="fach_id" class="feld">{% for f in alle_faecher %}<option value="{{ f.id }}" {{ 'selected' if f.id == fid }}>{{ f.name }}</option>{% endfor %}</select></div>
+    <div><label class="feld-label">Datum</label><input type="date" name="datum" value="{{ heute_iso }}" required class="feld"></div>
+    <div><label class="feld-label">Gesamtpunkte</label><input name="gesamtpunkte" inputmode="decimal" required class="feld" value="50"></div>
+    <div class="sm:col-span-2"><label class="feld-label">Nachholtermin (optional)</label><input type="date" name="nachholtermin" class="feld"></div>
+    <div class="flex items-end sm:col-span-2 lg:col-span-4"><p class="text-xs text-slate-500">Bewertung nach Standard: IHK- und MK45-Schlüssel, es gilt die bessere Note. Ein eigener Schlüssel kann später im Fairness-Check gesetzt werden.</p></div>
+    <div class="flex items-end justify-end gap-2 lg:col-span-6">
+      <button type="button" class="btn btn-sekundaer" onclick="document.getElementById('neu').classList.add('hidden')">Abbrechen</button>
+      <button class="btn btn-primaer">{{ icon('check', 'h-4 w-4') }} Anlegen & Punkte eintragen</button>
+    </div>
+  </form>
+</div>
+
+<div class="mb-4 flex flex-wrap items-center gap-2">
+  <a href="{{ url_for('tests', fach=fid) }}" class="chip {{ 'chip-aktiv' if not kid }}">Alle Klassen</a>
+  {% for k in alle_klassen %}<a href="{{ url_for('tests', klasse=k.id, fach=fid) }}" class="chip {{ 'chip-aktiv' if kid == k.id }}">{{ k.name }}</a>{% endfor %}
+  <span class="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-700"></span>
+  <select class="feld !w-auto !py-1.5" onchange="location.href='{{ url_for('tests') }}?' + new URLSearchParams({ {% if kid %}klasse: '{{ kid }}', {% endif %}fach: this.value })">
+    <option value="">Alle Fächer</option>
+    {% for f in alle_faecher %}<option value="{{ f.id }}" {{ 'selected' if fid == f.id }}>{{ f.name }}</option>{% endfor %}
+  </select>
+</div>
+
+<div class="karte overflow-hidden">
+  {% if liste %}
+  <div class="overflow-x-auto scrollbar-dezent">
+  <table class="tabelle">
+    <thead><tr><th>Datum</th><th>Test</th><th>Klasse</th><th>Fach</th><th class="text-right">Eingetragen</th><th class="text-right">Ø Note</th><th class="text-right">Ø %</th><th>Verteilung</th><th>Fairness</th><th></th></tr></thead>
+    <tbody>
+    {% for t in liste %}{% set st = stats[t.id] %}
+      <tr class="cursor-pointer" onclick="location.href='{{ url_for('cockpit', tid=t.id) }}'">
+        <td class="whitespace-nowrap text-slate-500">{{ datum(t.datum) }}</td>
+        <td class="font-medium">{{ t.titel }}{% if t.eigener_schluessel %} <span title="Eigener Notenschlüssel" class="text-brand-500">{{ icon('sliders-horizontal', 'h-3.5 w-3.5') }}</span>{% endif %}</td>
+        <td>{{ t.klasse.name }}</td>
+        <td class="text-slate-500">{{ t.fach.name }}</td>
+        <td class="text-right tabular-nums">
+          {% if st.offen %}<span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{{ st.bewertet }}/{{ st.n }} – offen</span>
+          {% else %}{{ st.bewertet }}/{{ st.n }}{% endif %}
+        </td>
+        <td class="text-right">{{ note_dez(st.schnitt) }}</td>
+        <td class="text-right tabular-nums text-slate-500">{{ st.schnitt_prozent|round|int if st.schnitt_prozent is not none else '–' }}</td>
+        <td>
+          {% set mx = [st.verteilung.values()|max, 1]|max %}
+          <div class="flex h-6 items-end gap-0.5">{% for n in range(1,7) %}<div class="w-2.5 rounded-sm" style="height:{{ 3 + 21 * st.verteilung[n] / mx }}px;background:{{ NOTEN_FARBEN[n] }}" title="Note {{ n }}: {{ st.verteilung[n] }}"></div>{% endfor %}</div>
+        </td>
+        <td>{% if fair[t.id] in ('auffaellig','beobachten','leicht') %}{{ fair_badge(fair[t.id]) }}{% endif %}</td>
+        <td class="text-right text-slate-400">{{ icon('chevron-right', 'h-4 w-4') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    {{ leer('Keine Tests gefunden', 'Für diese Auswahl gibt es noch keine Tests. Lege einen neuen Test an, um Punkte einzutragen.', 'clipboard-list') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon with context %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<div class="karte mx-auto mt-10 max-w-lg p-10 text-center">
+  <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-500/10">{{ icon('circle-alert', 'h-8 w-8') }}</div>
+  <div class="mt-5 text-sm font-semibold text-rose-500">Fehler {{ code }}</div>
+  <h1 class="mt-1 text-2xl font-bold">{{ titel }}</h1>
+  <p class="mt-2 text-slate-500 dark:text-slate-400">{{ text }}</p>
+  <div class="mt-6 flex justify-center gap-2">
+    <button onclick="history.back()" class="btn btn-sekundaer">{{ icon('arrow-left', 'h-4 w-4') }} Zurück</button>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primaer">{{ icon('layout-dashboard', 'h-4 w-4') }} Zum Dashboard</a>
+  </div>
+</div>
+{% endblock %}

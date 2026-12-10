@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, fair_badge, leer with context %}
+{% block titel %}Fairness: {{ t.titel }}{% endblock %}
+{% block inhalt %}
+<a href="{{ url_for('fairness') }}" class="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">{{ icon('arrow-left', 'h-4 w-4') }} Fairness-Check</a>
+<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">{{ t.klasse.name }} · {{ t.fach.name }} · {{ datum(t.datum) }} {{ fair_badge(fr.stufe) }}</div>
+    <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ t.titel }}</h1>
+    <p class="mt-1 text-sm text-slate-500">{{ stat.bewertet }} bewertete Arbeiten · {{ fmt(t.gesamtpunkte) }} Punkte · aktueller Schlüssel: <b>{{ t.schluessel_name }}</b></p>
+  </div>
+  <a href="{{ url_for('cockpit', tid=t.id) }}" class="btn btn-sekundaer">{{ icon('clipboard-pen-line', 'h-4 w-4') }} Zum Cockpit</a>
+</div>
+
+{% if fr.stufe == 'zu_wenig' %}
+<div class="karte">{{ leer('Zu wenige Ergebnisse', 'Für eine statistische Bewertung werden mindestens 5 bewertete Arbeiten benötigt.', 'chart-no-axes-column', 'Punkte eintragen', url_for('cockpit', tid=t.id)) }}</div>
+{% else %}
+<div class="grid gap-6 xl:grid-cols-3">
+  <div class="karte p-5">
+    <div class="karte-titel mb-4">{{ icon('microscope', 'h-4 w-4 text-brand-600') }} Befund</div>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø dieser Test</div><div class="text-2xl font-bold">{{ fr.mittel|round|int }} %</div></div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø übrige Tests</div><div class="text-2xl font-bold">{{ fr.klassen_mittel|round|int if fr.klassen_mittel is not none else '–' }} %</div></div>
+      <div class="rounded-xl p-3 {{ 'bg-rose-50 dark:bg-rose-500/10' if (fr.delta_individuell or 0) <= -7 else 'bg-slate-50 dark:bg-slate-800/60' }}"><div class="text-[11px] text-slate-500">vs. eigene Leistungen</div><div class="text-2xl font-bold {{ 'text-rose-600' if (fr.delta_individuell or 0) <= -7 }}">{{ '+' if (fr.delta_individuell or 0) > 0 }}{{ fmt(fr.delta_individuell) }}</div><div class="text-[10px] text-slate-400">Prozentpunkte</div></div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">z-Wert (Klasse)</div><div class="text-2xl font-bold">{{ fmt(fr.z, 1) if fr.z is not none else '–' }}</div></div>
+    </div>
+    <ul class="mt-4 space-y-2 text-sm">
+      {% for h in fr.hinweise %}<li class="flex gap-2"><span class="mt-0.5 text-brand-500">{{ icon('chevron-right', 'h-4 w-4') }}</span><span>{{ h }}</span></li>{% endfor %}
+    </ul>
+    {% if fr.stufe == 'auffaellig' %}
+      <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+        <b>Empfehlung:</b> Test war vermutlich zu schwer oder nicht passend zum Unterricht. Prüfe den Schlüssel – Vorschlag: alle Grenzen um {{ fr.vorschlag }} Prozentpunkte senken.
+      </div>
+    {% endif %}
+  </div>
+  <div class="karte xl:col-span-2">
+    <div class="karte-kopf"><div class="karte-titel">{{ icon('chart-column', 'h-4 w-4 text-brand-600') }} Ø Prozent aller Tests der Klasse {{ t.klasse.name }}</div><span class="text-xs text-slate-400">dieser Test hervorgehoben</span></div>
+    <div class="p-5"><div class="h-72"><canvas id="vergleich"></canvas></div></div>
+  </div>
+</div>
+
+<div class="karte mt-6">
+  <div class="karte-kopf">
+    <div class="karte-titel">{{ icon('sliders-horizontal', 'h-4 w-4 text-violet-500') }} Schlüssel-Simulator</div>
+    <span class="text-xs text-slate-400">Schieberegler bewegen – Verteilung ändert sich live</span>
+  </div>
+  <div class="grid gap-6 p-5 xl:grid-cols-5">
+    <div class="xl:col-span-2">
+      <div class="space-y-4" id="regler"></div>
+      <div class="mt-5 flex flex-wrap gap-2">
+        {% if fr.vorschlag %}<button class="btn btn-sekundaer btn-klein" id="b-vorschlag">{{ icon('wand-sparkles', 'h-4 w-4') }} Vorschlag (−{{ fr.vorschlag }} %)</button>{% endif %}
+        <button class="btn btn-sekundaer btn-klein" data-preset="ihk">IHK</button>
+        <button class="btn btn-sekundaer btn-klein" data-preset="mk45">MK45</button>
+        <button class="btn btn-sekundaer btn-klein" id="b-reset">{{ icon('rotate-ccw', 'h-4 w-4') }} Aktuell</button>
+      </div>
+      <div class="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-5 dark:border-slate-800">
+        <button class="btn btn-primaer" id="b-speichern">{{ icon('save', 'h-4 w-4') }} Als Schlüssel für diesen Test speichern</button>
+        {% if t.eigener_schluessel %}<button class="btn btn-gefahr" id="b-standard">{{ icon('undo-2', 'h-4 w-4') }} Standard wiederherstellen</button>{% endif %}
+      </div>
+      <p class="mt-3 text-xs text-slate-500">Gespeichert wird nur der Schlüssel. Noten bleiben dynamisch und ändern sich dadurch sofort in Profilen, Radar und Dashboard.</p>
+    </div>
+    <div class="xl:col-span-3">
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø Note</div><div class="text-xl font-bold"><span id="s-alt">–</span> <span class="text-slate-400">→</span> <span id="s-neu" class="text-violet-600 dark:text-violet-400">–</span></div></div>
+        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Note 5/6</div><div class="text-xl font-bold"><span id="q-alt">–</span> <span class="text-slate-400">→</span> <span id="q-neu" class="text-violet-600 dark:text-violet-400">–</span></div></div>
+        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Geänderte Noten</div><div class="text-xl font-bold" id="geaendert">0</div></div>
+      </div>
+      <div class="mt-4 h-60"><canvas id="sim"></canvas></div>
+      <div id="aenderungen" class="mt-3 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block skripte %}
+{% if fr.stufe != 'zu_wenig' %}
+<script>
+(function () {
+  const vergleich = {{ vergleich|tojs }};
+  new Chart(document.getElementById('vergleich'), {
+    type: 'bar',
+    data: { labels: vergleich.map(v => v.label), datasets: [{ data: vergleich.map(v => v.wert),
+      backgroundColor: vergleich.map(v => v.aktuell ? '#e11d48' : 'rgba(99,102,241,.35)'), borderRadius: 5 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { title: c => vergleich[c[0].dataIndex].titel, label: c => 'Ø ' + c.raw + ' %' } } },
+      scales: { y: { min: 0, max: 100, ticks: { callback: v => v + ' %' }, grid: { color: Chart.defaults.borderColor } }, x: { grid: { display: false }, ticks: { maxRotation: 70, minRotation: 50, font: { size: 10 } } } } }
+  });
+
+  // ---------------- Simulator ----------------
+  const GESAMT = {{ t.gesamtpunkte|tojs }};
+  const WERTE = {{ werte|tojs }};
+  const AKTUELL_LISTE = {{ aktuelle|tojs }};
+  const STANDARD = {{ standard|tojs }};
+  // bessere Note aus mehreren Schlüsseln = elementweises Minimum der Grenzen
+  const effektiv = l => [0, 1, 2, 3, 4].map(i => Math.min(...l.map(g => g[i])));
+  const START = effektiv(AKTUELL_LISTE);
+  const PRESETS = { ihk: [92, 81, 67, 50, 30], mk45: [91, 77, 63, 46, 24] };
+  let gr = [...START];
+
+  const box = document.getElementById('regler');
+  box.innerHTML = [1, 2, 3, 4, 5].map(n => `
+    <div class="flex items-center gap-3">
+      <span class="note note-${n}">${n}</span>
+      <input type="range" min="0" max="100" step="1" data-i="${n - 1}" class="flex-1" aria-label="Grenze Note ${n}">
+      <span class="w-28 text-right text-sm tabular-nums"><b data-w="${n - 1}"></b> % <span class="text-slate-400" data-p="${n - 1}"></span></span>
+    </div>`).join('') + `<div class="flex items-center gap-3 text-sm text-slate-500"><span class="note note-6">6</span><span>darunter</span></div>`;
+
+  const ctx = document.getElementById('sim');
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: ['1', '2', '3', '4', '5', '6'], datasets: [
+      { label: 'Aktuell', data: [], backgroundColor: 'rgba(148,163,184,.45)', borderRadius: 5 },
+      { label: 'Simuliert', data: [], backgroundColor: Object.values(LR.notenFarben), borderRadius: 5 }] },
+    options: { maintainAspectRatio: false, animation: { duration: 250 }, plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: Chart.defaults.borderColor } }, x: { grid: { display: false } } } }
+  });
+
+  function verteilung(grenzen) {
+    const v = [0, 0, 0, 0, 0, 0];
+    const noten = WERTE.map(w => LR.noteFuerProzent(w.p, grenzen));
+    noten.forEach(n => v[n - 1]++);
+    return { v, noten, schnitt: noten.reduce((a, b) => a + b, 0) / (noten.length || 1) };
+  }
+  const alt = verteilung(START);
+
+  function update() {
+    box.querySelectorAll('input').forEach(inp => {
+      const i = +inp.dataset.i; inp.value = gr[i];
+      box.querySelector(`[data-w="${i}"]`).textContent = gr[i];
+      box.querySelector(`[data-p="${i}"]`).textContent = '≥ ' + LR.zahl(LR.punkteFuerNote(i + 1, GESAMT, [gr])) + ' P.';
+    });
+    const neu = verteilung(gr);
+    chart.data.datasets[0].data = alt.v; chart.data.datasets[1].data = neu.v; chart.update();
+    const f = x => x.toFixed(2).replace('.', ',');
+    document.getElementById('s-alt').textContent = f(alt.schnitt);
+    document.getElementById('s-neu').textContent = f(neu.schnitt);
+    document.getElementById('q-alt').textContent = alt.v[4] + alt.v[5];
+    document.getElementById('q-neu').textContent = neu.v[4] + neu.v[5];
+    const diff = WERTE.map((w, i) => ({ w, a: alt.noten[i], n: neu.noten[i] })).filter(x => x.a !== x.n);
+    document.getElementById('geaendert').textContent = diff.length;
+    const esc = t => { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
+    document.getElementById('aenderungen').innerHTML = diff.map(x =>
+      `<span class="rounded-full border border-slate-200 px-2 py-0.5 dark:border-slate-700">${esc(x.w.name)}: <b class="note-text-${x.a}">${x.a}</b> → <b class="note-text-${x.n}">${x.n}</b></span>`).join('');
+  }
+
+  box.addEventListener('input', e => {
+    const i = +e.target.dataset.i;
+    gr[i] = Math.max(4 - i, Math.min(100 - i, +e.target.value));
+    // Grenzen müssen von Note 1 bis 5 streng fallen: Nachbarn mitschieben
+    for (let j = i - 1; j >= 0; j--) gr[j] = Math.max(gr[j], gr[j + 1] + 1);
+    for (let j = i + 1; j < 5; j++) gr[j] = Math.min(gr[j], gr[j - 1] - 1);
+    update();
+  });
+  document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { gr = [...PRESETS[b.dataset.preset]]; update(); });
+  document.getElementById('b-reset').onclick = () => { gr = [...START]; update(); };
+  const bv = document.getElementById('b-vorschlag');
+  if (bv) bv.onclick = () => { gr = START.map((x, k) => Math.max(4 - k, x - {{ fr.vorschlag }})); update(); };
+
+  async function senden(daten, btn) {
+    const alt = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Speichert …';
+    try { const r = await LR.api({{ url_for('api_schluessel', tid=t.id)|tojs }}, daten); LR.toast(r.meldung); setTimeout(() => location.reload(), 900); }
+    catch (e) { LR.toast(e.message, 'fehler'); btn.disabled = false; btn.innerHTML = alt; LR.icons(); }
+  }
+  document.getElementById('b-speichern').onclick = function () { senden({ grenzen: gr }, this); };
+  const bs = document.getElementById('b-standard');
+  if (bs) bs.onclick = function () { if (confirm('Eigenen Schlüssel entfernen und wieder IHK/MK45 (bessere Note) verwenden?')) senden({ reset: true }, this); };
+  update();
+})();
+</script>
+{% endif %}
+{% endblock %}

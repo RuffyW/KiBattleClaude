@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar, note_badge, leer, seitenkopf with context %}
+{% block titel %}Nachschreiben{% endblock %}
+{% block inhalt %}
+{% call seitenkopf('Nachschreib-Manager', 'Alle verpassten Tests mit Termin, Status und Erinnerung – nichts geht mehr verloren.', 'calendar-clock') %}{% endcall %}
+
+<div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  {% for key, label, ic, farbe in [('ueberfaellig','Überfällig','alarm-clock','rot'),('bald','In den nächsten 7 Tagen','calendar-days','gelb'),('ohne_termin','Ohne Termin','calendar-x','blau'),('geplant','Später geplant','calendar-check','gruen')] %}
+  <a href="{{ url_for('nachschreiben', zustand=('' if zustand == key else key), klasse=kid) }}" class="karte flex items-center gap-4 p-4 transition hover:-translate-y-0.5 {{ 'ring-2 ring-brand-500' if zustand == key }}">
+    <span class="kpi-icon kpi-{{ farbe }} !h-11 !w-11">{{ icon(ic) }}</span>
+    <div><div class="text-2xl font-bold">{{ zaehler[key] }}</div><div class="text-sm text-slate-500">{{ label }}</div></div>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="mb-4 flex flex-wrap gap-2">
+  <a href="{{ url_for('nachschreiben', zustand=zustand) }}" class="chip {{ 'chip-aktiv' if not kid }}">Alle Klassen</a>
+  {% for k in alle_klassen %}<a href="{{ url_for('nachschreiben', klasse=k.id, zustand=zustand) }}" class="chip {{ 'chip-aktiv' if kid == k.id }}">{{ k.name }}</a>{% endfor %}
+</div>
+
+<div class="karte overflow-hidden">
+  <div class="karte-kopf"><div class="karte-titel">{{ icon('list-todo', 'h-4 w-4 text-brand-600') }} Offen</div><span class="text-xs text-slate-400">{{ liste|length }} Einträge</span></div>
+  {% if liste %}
+  <div class="overflow-x-auto scrollbar-dezent"><table class="tabelle">
+    <thead><tr><th>Schüler:in</th><th>Verpasster Test</th><th>Nachschreibtermin</th><th>Status</th><th>Erinnert</th><th class="text-right">Aktionen</th></tr></thead>
+    <tbody>
+    {% for e in liste %}
+      <tr id="e-{{ e.id }}">
+        <td><a href="{{ url_for('schueler', sid=e.schueler.id) }}" class="flex items-center gap-2.5 hover:text-brand-600">{{ avatar(e.schueler, 'h-8 w-8 text-[11px]') }}<div><div class="whitespace-nowrap font-medium">{{ sname(e.schueler) }}</div><div class="text-xs text-slate-500">{{ e.schueler.klasse.name }}</div></div></a></td>
+        <td><div class="font-medium">{{ e.test.titel }}</div><div class="text-xs text-slate-500">{{ e.test.fach.name }} · {{ datum(e.test.datum) }} · {{ lname(e.test.lehrkraft) }}</div></td>
+        <td><input type="date" class="feld !w-auto !py-1 text-sm" value="{{ e.termin or '' }}" data-termin="{{ e.id }}" aria-label="Nachschreibtermin"></td>
+        <td>
+          {% if e.zustand == 'ueberfaellig' %}<span class="ampel ampel-rot"><span class="ampel-punkt"></span>überfällig</span>
+          {% elif e.zustand == 'bald' %}<span class="ampel ampel-gelb"><span class="ampel-punkt"></span>bald</span>
+          {% elif e.zustand == 'ohne_termin' %}<span class="fair fair-leicht">kein Termin</span>
+          {% else %}<span class="ampel ampel-gruen"><span class="ampel-punkt"></span>geplant</span>{% endif %}
+          {% if not e.entschuldigt %}<div class="mt-1 text-[11px] font-semibold text-rose-600">unentschuldigt</div>{% endif %}
+        </td>
+        <td class="erinnert whitespace-nowrap text-xs text-slate-500">{{ datum(e.erinnert_am) if e.erinnert_am else '–' }}</td>
+        <td class="text-right"><div class="flex justify-end gap-1.5">
+          <button class="btn btn-sekundaer btn-klein" data-erinnern="{{ e.id }}" title="Erinnerung erzeugen">{{ icon('bell', 'h-3.5 w-3.5') }}<span class="hidden 2xl:inline">Erinnern</span></button>
+          <a href="{{ url_for('cockpit', tid=e.test.id, fokus=e.schueler.id) }}" class="btn btn-primaer btn-klein" title="Punkte im Cockpit eintragen">{{ icon('pen-line', 'h-3.5 w-3.5') }} Punkte</a>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+    {{ leer('Keine offenen Nachschreiber', 'Für diese Auswahl ist alles nachgeschrieben. 🎉', 'calendar-check') }}
+  {% endif %}
+</div>
+
+<div class="karte mt-6 overflow-hidden">
+  <div class="karte-kopf"><div class="karte-titel">{{ icon('circle-check', 'h-4 w-4 text-emerald-500') }} Zuletzt nachgeschrieben</div></div>
+  {% if erledigt %}
+  <div class="overflow-x-auto"><table class="tabelle">
+    <thead><tr><th>Schüler:in</th><th>Test</th><th>Fach</th><th>Ursprünglich</th><th class="text-right">Ergebnis</th></tr></thead>
+    <tbody>{% for e in erledigt %}
+      <tr><td class="font-medium">{{ sname(e.schueler) }} <span class="text-xs text-slate-400">{{ e.schueler.klasse.name }}</span></td><td>{{ e.test.titel }}</td><td class="text-slate-500">{{ e.test.fach.name }}</td><td class="text-slate-500">{{ datum(e.test.datum) }}</td>
+      <td class="text-right">{{ e.prozent ~ ' %' if e.prozent is not none else 'Punkte fehlen' }} {{ note_badge(e.note) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ leer('Noch nichts nachgeschrieben', 'Nachgeschriebene Tests erscheinen hier.', 'history') }}{% endif %}
+</div>
+
+<dialog id="erinnerung" class="w-full max-w-lg rounded-2xl border border-slate-200 p-0 shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+  <div class="p-6">
+    <div class="flex items-center gap-2 text-lg font-semibold">{{ icon('bell-ring', 'h-5 w-5 text-brand-600') }} Erinnerung</div>
+    <p class="mt-1 text-sm text-slate-500">Als erinnert markiert. Text kopieren oder im Mailprogramm öffnen – Lernradar verschickt selbst nichts.</p>
+    <div class="mt-3 text-xs font-semibold text-slate-500" id="er-betreff"></div>
+    <textarea id="er-text" rows="9" class="feld mt-1 font-mono text-xs"></textarea>
+    <div class="mt-4 flex justify-end gap-2">
+      <button class="btn btn-sekundaer" onclick="this.closest('dialog').close()">Schließen</button>
+      <a id="er-mail" class="btn btn-sekundaer">{{ icon('mail', 'h-4 w-4') }} Mailprogramm</a>
+      <button class="btn btn-primaer" id="er-kopieren">{{ icon('copy', 'h-4 w-4') }} Kopieren</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block skripte %}
+<script>
+(function () {
+  document.querySelectorAll('[data-termin]').forEach(inp => inp.addEventListener('change', async () => {
+    try { const r = await LR.api(`/api/ergebnis/${inp.dataset.termin}/termin`, { datum: inp.value });
+      LR.toast(r.datum ? `Termin auf ${r.datum_de} gesetzt.` : 'Termin entfernt.');
+      setTimeout(() => location.reload(), 700);
+    } catch (e) { LR.toast(e.message, 'fehler'); }
+  }));
+  const dlg = document.getElementById('erinnerung');
+  document.querySelectorAll('[data-erinnern]').forEach(btn => btn.addEventListener('click', async () => {
+    const alt = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+    try {
+      const r = await LR.api(`/api/ergebnis/${btn.dataset.erinnern}/erinnern`);
+      document.getElementById('er-text').value = r.text;
+      document.getElementById('er-betreff').textContent = 'Betreff: ' + r.betreff;
+      document.getElementById('er-mail').href = 'mailto:?subject=' + encodeURIComponent(r.betreff) + '&body=' + encodeURIComponent(r.text);
+      btn.closest('tr').querySelector('.erinnert').textContent = r.erinnert_am;
+      dlg.showModal();
+    } catch (e) { LR.toast(e.message, 'fehler'); }
+    finally { btn.disabled = false; btn.innerHTML = alt; LR.icons(); }
+  }));
+  document.getElementById('er-kopieren').onclick = async () => {
+    const t = document.getElementById('er-text');
+    try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); }
+    LR.toast('Text kopiert.');
+  };
+})();
+</script>
+{% endblock %}

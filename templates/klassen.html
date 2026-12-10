@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, note_dez, seitenkopf with context %}
+{% block titel %}Klassen{% endblock %}
+{% block inhalt %}
+{% call seitenkopf('Klassen', 'Alle Klassen der Schule im Überblick.', 'users') %}{% endcall %}
+<div class="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+  {% for c in karten %}
+  <a href="{{ url_for('klasse', kid=c.klasse.id) }}" class="karte group block p-5 transition hover:-translate-y-0.5 hover:shadow-lg">
+    <div class="flex items-start justify-between">
+      <div><div class="text-xs font-semibold uppercase tracking-wide text-slate-400">{{ c.klasse.jahrgang.name }}</div>
+        <div class="mt-1 text-2xl font-bold">{{ c.klasse.name }}</div>
+        <div class="mt-1 text-sm text-slate-500">Klassenleitung {{ lname(c.klasse.klassenlehrer) }}</div></div>
+      <div class="text-right"><div class="text-xs text-slate-500">Ø Note</div><div class="text-2xl">{{ note_dez(c.schnitt) }}</div></div>
+    </div>
+    <div class="mt-5 flex items-center gap-4 text-sm">
+      <span class="flex items-center gap-1.5 text-slate-500">{{ icon('users', 'h-4 w-4') }} {{ c.n }}</span>
+      <span class="flex items-center gap-1.5 text-slate-500">{{ icon('clipboard-list', 'h-4 w-4') }} {{ c.tests }} Tests</span>
+      <span class="ml-auto flex items-center gap-2"><span class="ampel ampel-rot"><span class="ampel-punkt"></span>{{ c.rot }}</span><span class="ampel ampel-gelb"><span class="ampel-punkt"></span>{{ c.gelb }}</span></span>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

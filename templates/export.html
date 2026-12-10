@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, seitenkopf with context %}
+{% block titel %}Export & Druck{% endblock %}
+{% block inhalt %}
+{% call seitenkopf('Export & Druck', 'Druckfertige Seiten – im Browser über „Drucken → Als PDF speichern“ exportieren. Der Pseudonym-Schalter gilt auch hier.', 'printer') %}{% endcall %}
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="karte p-5">
+    <span class="kpi-icon kpi-brand">{{ icon('chart-column') }}</span>
+    <div class="mt-3 font-semibold">Notenspiegel eines Tests</div>
+    <p class="mt-1 text-sm text-slate-500">Verteilung, Schnitt und Einzelergebnisse – zum Aushängen oder für die Akte.</p>
+    <select id="x-test" class="feld mt-4">{% for t in tests %}<option value="{{ url_for('export_notenspiegel', tid=t.id) }}">{{ t.klasse.name }} · {{ t.fach.kuerzel }} · {{ t.titel }} ({{ datum(t.datum, '%d.%m.') }})</option>{% endfor %}</select>
+    <button class="btn btn-primaer mt-3 w-full justify-center" onclick="window.open(document.getElementById('x-test').value)">{{ icon('external-link', 'h-4 w-4') }} Öffnen</button>
+  </div>
+  <div class="karte p-5">
+    <span class="kpi-icon kpi-gruen">{{ icon('table') }}</span>
+    <div class="mt-3 font-semibold">Klassen-Notenspiegel</div>
+    <p class="mt-1 text-sm text-slate-500">Alle Schüler:innen × Fächer mit Durchschnitt und Zeugnisprognose – für Konferenzen.</p>
+    <select id="x-klasse" class="feld mt-4">{% for k in alle_klassen %}<option value="{{ url_for('export_klasse', kid=k.id) }}">{{ k.name }}</option>{% endfor %}</select>
+    <button class="btn btn-primaer mt-3 w-full justify-center" onclick="window.open(document.getElementById('x-klasse').value)">{{ icon('external-link', 'h-4 w-4') }} Öffnen</button>
+  </div>
+  <div class="karte p-5">
+    <span class="kpi-icon kpi-gelb">{{ icon('messages-square') }}</span>
+    <div class="mt-3 font-semibold">Elterngespräch-Bogen</div>
+    <p class="mt-1 text-sm text-slate-500">Leistungsstand, Warnsignale, Förderplan und Platz für Vereinbarungen und Unterschriften.</p>
+    <select id="x-schueler" class="feld mt-4">{% for s in schueler_liste|sort(attribute='klasse_id') %}<option value="{{ url_for('export_eltern', sid=s.id) }}">{{ s.klasse.name }} · {{ sname(s) }}</option>{% endfor %}</select>
+    <button class="btn btn-primaer mt-3 w-full justify-center" onclick="window.open(document.getElementById('x-schueler').value)">{{ icon('external-link', 'h-4 w-4') }} Öffnen</button>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, fair_badge with context %}
+{% block titel %}{{ t.titel }} – Cockpit{% endblock %}
+{% block inhalt %}
+<a href="{{ url_for('tests', klasse=t.klasse_id) }}" class="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">{{ icon('arrow-left', 'h-4 w-4') }} Alle Tests</a>
+<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <div class="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">
+      <span>{{ t.klasse.name }}</span><span class="text-slate-300">•</span><span>{{ t.fach.name }}</span>
+      {% if fair.stufe in ('auffaellig','beobachten','leicht') %}<a href="{{ url_for('fairness_detail', tid=t.id) }}">{{ fair_badge(fair.stufe) }}</a>{% endif %}
+    </div>
+    <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ t.titel }}</h1>
+    <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+      <span class="flex items-center gap-1.5">{{ icon('calendar', 'h-4 w-4') }} {{ datum(t.datum) }}</span>
+      <span class="flex items-center gap-1.5">{{ icon('target', 'h-4 w-4') }} {{ fmt(t.gesamtpunkte) }} Punkte</span>
+      <span class="flex items-center gap-1.5">{{ icon('sliders-horizontal', 'h-4 w-4') }} {{ t.schluessel_name }}</span>
+      <span class="flex items-center gap-1.5">{{ icon('user', 'h-4 w-4') }} {{ lname(t.lehrkraft) }}</span>
+      {% if t.nachholtermin %}<span class="flex items-center gap-1.5">{{ icon('calendar-clock', 'h-4 w-4') }} Nachholtermin {{ datum(t.nachholtermin) }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <button class="btn btn-sekundaer" onclick="document.getElementById('bearbeiten').showModal()">{{ icon('pencil', 'h-4 w-4') }} Bearbeiten</button>
+    <a href="{{ url_for('fairness_detail', tid=t.id) }}" class="btn btn-sekundaer">{{ icon('scale', 'h-4 w-4') }} Schlüssel-Simulator</a>
+    <a href="{{ url_for('export_notenspiegel', tid=t.id) }}" target="_blank" class="btn btn-primaer">{{ icon('printer', 'h-4 w-4') }} Notenspiegel</a>
+  </div>
+</div>
+
+<div class="grid gap-6 xl:grid-cols-3">
+  <div class="karte overflow-hidden xl:col-span-2">
+    <div class="karte-kopf">
+      <div class="karte-titel">{{ icon('keyboard', 'h-4 w-4 text-brand-600') }} Punkte eintragen</div>
+      <div class="hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 md:flex">
+        <span><kbd>Enter</kbd>/<kbd>↓</kbd> nächste</span><span><kbd>↑</kbd> vorige</span>
+        <span><kbd>F</kbd> gefehlt</span><span><kbd>N</kbd> nachgeschrieben</span>
+      </div>
+    </div>
+    <div class="overflow-x-auto scrollbar-dezent">
+      <table class="tabelle">
+        <thead><tr><th class="w-8">#</th><th>Schüler:in</th><th class="text-right">Punkte</th><th class="text-right">%</th><th class="text-center">Note</th><th>Status</th><th>Bemerkung</th><th class="w-6"></th></tr></thead>
+        <tbody id="zeilen"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="space-y-6 xl:sticky xl:top-24 xl:self-start">
+    <div class="karte p-5">
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div><div class="text-xs text-slate-500">Ø Note</div><div id="k-schnitt" class="mt-1 text-2xl font-bold">–</div></div>
+        <div><div class="text-xs text-slate-500">Ø Prozent</div><div id="k-prozent" class="mt-1 text-2xl font-bold">–</div></div>
+        <div><div class="text-xs text-slate-500">Eingetragen</div><div id="k-fortschritt" class="mt-1 text-2xl font-bold">–</div></div>
+      </div>
+      <div class="risiko-balken mt-4"><div id="k-balken" class="bg-brand-500" style="width:0"></div></div>
+      <div class="mt-2 flex justify-between text-xs text-slate-500"><span id="k-gefehlt"></span><span id="k-quote"></span></div>
+    </div>
+    <div class="karte">
+      <div class="karte-kopf"><div class="karte-titel">{{ icon('chart-column', 'h-4 w-4 text-brand-600') }} Notenverteilung</div><span class="text-xs text-slate-400">live</span></div>
+      <div class="p-4"><div class="h-48"><canvas id="verteilung"></canvas></div></div>
+    </div>
+    <div class="karte">
+      <div class="karte-kopf"><div class="karte-titel">{{ icon('triangle-alert', 'h-4 w-4 text-amber-500') }} Grenzfälle</div><span id="gf-anzahl" class="text-xs text-slate-400"></span></div>
+      <ul id="grenzfaelle" class="max-h-80 divide-y divide-slate-100 overflow-y-auto text-sm dark:divide-slate-800"></ul>
+    </div>
+  </div>
+</div>
+
+<dialog id="bearbeiten" class="w-full max-w-lg rounded-2xl border border-slate-200 p-0 shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+  <form method="post" action="{{ url_for('test_bearbeiten', tid=t.id) }}" class="p-6">
+    <div class="mb-4 text-lg font-semibold">Test bearbeiten</div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2"><label class="feld-label">Titel</label><input name="titel" value="{{ t.titel }}" class="feld"></div>
+      <div><label class="feld-label">Datum</label><input type="date" name="datum" value="{{ t.datum }}" class="feld"></div>
+      <div><label class="feld-label">Gesamtpunkte</label><input name="gesamtpunkte" value="{{ fmt(t.gesamtpunkte) }}" class="feld"></div>
+      <div class="sm:col-span-2"><label class="feld-label">Nachholtermin</label><input type="date" name="nachholtermin" value="{{ t.nachholtermin or '' }}" class="feld"></div>
+    </div>
+    <p class="mt-3 text-xs text-slate-500">Änderungen an den Gesamtpunkten wirken sofort auf alle Noten – Noten werden nie gespeichert, sondern immer neu berechnet.</p>
+    <div class="mt-6 flex items-center justify-between">
+      <button type="submit" form="loeschen" class="btn btn-gefahr btn-klein">{{ icon('trash-2', 'h-4 w-4') }} Löschen</button>
+      <div class="flex gap-2"><button type="button" class="btn btn-sekundaer" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn btn-primaer">Speichern</button></div>
+    </div>
+  </form>
+  <form id="loeschen" method="post" action="{{ url_for('test_loeschen', tid=t.id) }}" onsubmit="return confirm('Test und alle eingetragenen Punkte wirklich löschen?')"></form>
+</dialog>
+{% endblock %}
+
+{% block skripte %}
+<script>
+(function () {
+  const TEST = { id: {{ t.id }}, gesamt: {{ t.gesamtpunkte|tojs }}, grenzen: {{ t.grenzen_liste|tojs }} };
+  const zeilen = {{ zeilen|tojs }};
+  const FOKUS = {{ fokus|tojs }};
+  const tbody = document.getElementById('zeilen');
+  const URL_SPEICHERN = {{ url_for('api_ergebnis', tid=t.id)|tojs }};
+  const statusOpt = [['geschrieben', 'geschrieben'], ['gefehlt', 'gefehlt'], ['nachgeschrieben', 'nachgeschrieben']];
+
+  function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+  function fmtP(p) { return p === null || p === undefined ? '' : String(p).replace('.', ','); }
+
+  function gfText(gf) {
+    if (!gf) return '';
+    const t = [];
+    if (gf.bis_besser) t.push(`${LR.zahl(gf.bis_besser.fehlt)} P. bis zur ${gf.bis_besser.note}`);
+    if (gf.ueber_grenze) t.push(gf.ueber_grenze.puffer === 0 ? `genau auf der Grenze zur ${gf.ueber_grenze.note}` : `nur ${LR.zahl(gf.ueber_grenze.puffer)} P. über der Grenze zur ${gf.ueber_grenze.note}`);
+    return t.join(' · ');
+  }
+
+  function render() {
+    tbody.innerHTML = zeilen.map((z, i) => `
+      <tr data-i="${i}" id="z-${z.schueler_id}">
+        <td class="text-xs text-slate-400 tabular-nums">${i + 1}</td>
+        <td class="whitespace-nowrap"><a href="${z.profil}" class="font-medium hover:text-brand-600">${esc(z.name)}</a>
+            <div class="gf text-[11px] font-medium text-amber-600 dark:text-amber-400"></div></td>
+        <td class="text-right"><input class="feld punkt-input !py-1.5" inputmode="decimal" autocomplete="off" data-feld="punkte" value="${fmtP(z.punkte)}" ${z.status === 'gefehlt' ? 'disabled placeholder="—"' : 'placeholder="…"'} aria-label="Punkte ${esc(z.name)}"></td>
+        <td class="pz whitespace-nowrap text-right tabular-nums text-slate-500"></td>
+        <td class="nt text-center"></td>
+        <td><select class="feld !w-auto !py-1.5 text-xs" data-feld="status">${statusOpt.map(([v, l]) => `<option value="${v}" ${z.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+        <td><input class="feld !py-1.5 text-xs min-w-[9rem]" data-feld="bemerkung" value="${esc(z.bemerkung)}" placeholder="—"></td>
+        <td class="ok text-emerald-500"></td>
+      </tr>`).join('');
+    zeilen.forEach((z, i) => zeileAktualisieren(i));
+    LR.icons();
+  }
+
+  function berechne(z) {
+    if (z.status === 'gefehlt' || z.punkte === null || z.punkte === undefined || z.punkte === '') { z.prozent = null; z.note = null; z.gf = null; return; }
+    z.prozent = LR.prozent(z.punkte, TEST.gesamt);
+    z.note = LR.note(z.punkte, TEST.gesamt, TEST.grenzen);
+    z.gf = LR.grenzfall(z.punkte, TEST.gesamt, TEST.grenzen);
+  }
+
+  function zeileAktualisieren(i) {
+    const z = zeilen[i], tr = tbody.children[i];
+    berechne(z);
+    tr.querySelector('.pz').textContent = z.prozent === null ? '' : z.prozent + ' %';
+    tr.querySelector('.nt').innerHTML = z.status === 'gefehlt'
+      ? '<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800">fehlt</span>'
+      : LR.noteBadge(z.note);
+    tr.querySelector('.gf').textContent = gfText(z.gf);
+    const inp = tr.querySelector('[data-feld=punkte]');
+    inp.disabled = z.status === 'gefehlt';
+    inp.placeholder = z.status === 'gefehlt' ? '—' : '…';
+    statistik();
+  }
+
+  let chart;
+  function statistik() {
+    const bew = zeilen.filter(z => z.note);
+    const vert = [0, 0, 0, 0, 0, 0];
+    bew.forEach(z => vert[z.note - 1]++);
+    const schnitt = bew.length ? bew.reduce((a, z) => a + z.note, 0) / bew.length : null;
+    const pz = bew.length ? bew.reduce((a, z) => a + z.prozent, 0) / bew.length : null;
+    const gefehlt = zeilen.filter(z => z.status === 'gefehlt').length;
+    const erwartet = zeilen.length - gefehlt;
+    document.getElementById('k-schnitt').innerHTML = schnitt === null ? '–' : `<span class="note-text-${Math.min(6, Math.max(1, Math.round(schnitt)))}">${schnitt.toFixed(1).replace('.', ',')}</span>`;
+    document.getElementById('k-prozent').textContent = pz === null ? '–' : Math.round(pz) + ' %';
+    document.getElementById('k-fortschritt').textContent = `${bew.length}/${erwartet}`;
+    document.getElementById('k-balken').style.width = (erwartet ? 100 * bew.length / erwartet : 0) + '%';
+    document.getElementById('k-gefehlt').textContent = gefehlt ? `${gefehlt} gefehlt` : 'niemand gefehlt';
+    const q = bew.length ? Math.round(100 * (vert[4] + vert[5]) / bew.length) : 0;
+    document.getElementById('k-quote').textContent = bew.length ? `${q} % Note 5/6` : '';
+    if (chart) { chart.data.datasets[0].data = vert; chart.update(); }
+    const gfs = zeilen.map((z, i) => ({ z, i })).filter(x => x.z.gf);
+    document.getElementById('gf-anzahl').textContent = gfs.length ? `${gfs.length} Fälle` : '';
+    document.getElementById('grenzfaelle').innerHTML = gfs.length ? gfs.sort((a, b) => ((a.z.gf.bis_besser || {}).fehlt || 9) - ((b.z.gf.bis_besser || {}).fehlt || 9)).map(({ z, i }) =>
+      `<li class="flex cursor-pointer items-center gap-3 px-5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50" onclick="document.querySelector('#z-${z.schueler_id} [data-feld=punkte]').focus()">
+        ${LR.noteBadge(z.note)}<div class="min-w-0 flex-1"><div class="truncate font-medium">${esc(z.name)}</div>
+        <div class="text-xs text-amber-600 dark:text-amber-400">${gfText(z.gf)}</div></div>
+        <span class="tabular-nums text-xs text-slate-400">${LR.zahl(z.punkte)} P.</span></li>`).join('')
+      : '<li class="px-5 py-8 text-center text-sm text-slate-500">Keine Grenzfälle – niemand liegt knapp an einer Notengrenze.</li>';
+  }
+
+  async function speichern(i, felder) {
+    const z = zeilen[i], tr = tbody.children[i];
+    const ok = tr.querySelector('.ok');
+    ok.innerHTML = '<span class="spinner inline-block text-brand-500"></span>';
+    try {
+      const r = await LR.api(URL_SPEICHERN, { schueler_id: z.schueler_id, ...felder });
+      z.punkte = r.punkte; z.status = r.status;
+      tr.querySelector('[data-feld=status]').value = r.status;
+      if (r.status === 'gefehlt') tr.querySelector('[data-feld=punkte]').value = '';
+      zeileAktualisieren(i);
+      ok.innerHTML = '<i data-lucide="check" class="h-4 w-4"></i>'; LR.icons();
+      tr.classList.remove('gespeichert'); void tr.offsetWidth; tr.classList.add('gespeichert');
+      return true;
+    } catch (e) {
+      ok.innerHTML = '<i data-lucide="circle-alert" class="h-4 w-4 text-red-500"></i>'; LR.icons();
+      LR.toast(e.message, 'fehler');
+      return false;
+    }
+  }
+
+  function parsePunkte(v) {
+    v = v.trim().replace(',', '.');
+    if (v === '') return { ok: true, wert: null };
+    const n = Number(v);
+    if (isNaN(n)) return { ok: false, msg: 'Bitte eine Zahl eingeben.' };
+    if (n < 0 || n > TEST.gesamt) return { ok: false, msg: `Punkte müssen zwischen 0 und ${LR.zahl(TEST.gesamt)} liegen.` };
+    if (Math.abs(n * 2 - Math.round(n * 2)) > 1e-9) return { ok: false, msg: 'Nur ganze oder halbe Punkte.' };
+    return { ok: true, wert: n };
+  }
+
+  const gespeichert = {};
+  function fokus(i) {
+    const tr = tbody.children[i];
+    if (!tr) return;
+    const inp = tr.querySelector('[data-feld=punkte]');
+    if (inp.disabled) { const sel = tr.querySelector('[data-feld=status]'); sel.focus(); } else { inp.focus(); inp.select(); }
+  }
+
+  tbody.addEventListener('focusin', (e) => {
+    const tr = e.target.closest('tr'); if (!tr) return;
+    tbody.querySelectorAll('.zeile-fokus').forEach(x => x.classList.remove('zeile-fokus'));
+    tr.classList.add('zeile-fokus');
+    if (e.target.dataset.feld === 'punkte') gespeichert[tr.dataset.i] = e.target.value;
+  });
+
+  tbody.addEventListener('input', (e) => {
+    if (e.target.dataset.feld !== 'punkte') return;
+    const i = +e.target.closest('tr').dataset.i;
+    const p = parsePunkte(e.target.value);
+    e.target.classList.toggle('feld-fehler', !p.ok);
+    zeilen[i].punkte = p.ok ? p.wert : null;
+    zeileAktualisieren(i);
+  });
+
+  async function punkteUebernehmen(inp) {
+    const i = +inp.closest('tr').dataset.i;
+    if (gespeichert[i] === inp.value) return true;
+    const p = parsePunkte(inp.value);
+    if (!p.ok) { LR.toast(p.msg, 'fehler'); inp.classList.add('feld-fehler'); return false; }
+    const felder = { punkte: p.wert };
+    if (zeilen[i].status === 'gefehlt' && p.wert !== null) felder.status = 'nachgeschrieben';
+    const ok = await speichern(i, felder);
+    if (ok) gespeichert[i] = inp.value;
+    return ok;
+  }
+
+  tbody.addEventListener('keydown', async (e) => {
+    const el = e.target, tr = el.closest('tr'); if (!tr) return;
+    const i = +tr.dataset.i;
+    if (el.dataset.feld === 'punkte' || el.dataset.feld === 'status') {
+      const k = e.key.toLowerCase();
+      if (k === 'f' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        await speichern(i, { status: zeilen[i].status === 'gefehlt' ? 'geschrieben' : 'gefehlt' });
+        fokus(i + 1); return;
+      }
+      if (k === 'n' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        zeilen[i].status = 'nachgeschrieben'; zeileAktualisieren(i);
+        await speichern(i, { status: 'nachgeschrieben', punkte: zeilen[i].punkte });
+        tr.querySelector('[data-feld=punkte]').focus(); return;
+      }
+    }
+    if (el.dataset.feld !== 'punkte' && el.dataset.feld !== 'bemerkung') return;
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (el.dataset.feld === 'punkte' && !(await punkteUebernehmen(el))) return;
+      fokus(i + 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (el.dataset.feld === 'punkte' && !(await punkteUebernehmen(el))) return;
+      fokus(i - 1);
+    } else if (e.key === 'Escape') { el.blur(); }
+  });
+
+  tbody.addEventListener('change', async (e) => {
+    const el = e.target, i = +el.closest('tr').dataset.i;
+    if (el.dataset.feld === 'punkte') await punkteUebernehmen(el);
+    else if (el.dataset.feld === 'status') {
+      zeilen[i].status = el.value;
+      await speichern(i, { status: el.value, punkte: el.value === 'gefehlt' ? null : zeilen[i].punkte });
+    } else if (el.dataset.feld === 'bemerkung') await speichern(i, { bemerkung: el.value });
+  });
+
+  chart = new Chart(document.getElementById('verteilung'), {
+    type: 'bar',
+    data: { labels: ['1', '2', '3', '4', '5', '6'], datasets: [{ data: [0, 0, 0, 0, 0, 0], backgroundColor: Object.values(LR.notenFarben), borderRadius: 6, maxBarThickness: 38 }] },
+    options: { maintainAspectRatio: false, animation: { duration: 350 }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: (c) => 'Note ' + c[0].label, label: (c) => c.raw + ' Schüler:innen' } } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: Chart.defaults.borderColor } }, x: { grid: { display: false } } } }
+  });
+
+  render();
+  if (FOKUS) {
+    const tr = document.getElementById('z-' + FOKUS);
+    if (tr) { tr.scrollIntoView({ block: 'center' }); fokus(+tr.dataset.i); }
+  } else {
+    const erste = zeilen.findIndex(z => z.status !== 'gefehlt' && (z.punkte === null || z.punkte === undefined));
+    if (erste >= 0) fokus(erste);
+  }
+})();
+</script>
+{% endblock %}

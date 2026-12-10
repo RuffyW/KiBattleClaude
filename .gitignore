@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+lernradar.db
+lernradar.db-wal
+lernradar.db-shm

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titel %}{% endblock %} · Lernradar</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    body { font-family: Inter, system-ui, sans-serif; background: #e2e8f0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .blatt { width: 210mm; min-height: 297mm; margin: 24px auto; background: #fff; padding: 16mm 15mm; box-shadow: 0 10px 40px -10px rgba(0,0,0,.25); }
+    .blatt table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .blatt th { text-align: left; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; border-bottom: 1.5px solid #cbd5e1; padding: 5px 6px; }
+    .blatt td { border-bottom: 1px solid #e2e8f0; padding: 5px 6px; }
+    .note { height: 1.35rem; min-width: 1.35rem; font-size: .72rem; border-radius: .35rem; }
+    .linie { border-bottom: 1px solid #94a3b8; height: 28px; }
+    @page { size: A4; margin: 0; }
+    @media print { body { background: #fff; } .blatt { margin: 0; box-shadow: none; width: auto; min-height: auto; } .no-print { display: none !important; } }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div class="no-print sticky top-0 z-10 flex items-center justify-center gap-3 bg-slate-900 px-4 py-3 text-sm text-white">
+    <span>Druckansicht{% if pseudo %} · <b class="text-amber-300">Pseudonym-Modus aktiv</b>{% endif %}</span>
+    <button onclick="window.print()" class="rounded-lg bg-indigo-500 px-4 py-1.5 font-semibold hover:bg-indigo-400">Drucken / Als PDF speichern</button>
+    <button onclick="window.close()" class="rounded-lg bg-slate-700 px-4 py-1.5 hover:bg-slate-600">Schließen</button>
+  </div>
+  <div class="blatt">
+    <div class="mb-6 flex items-start justify-between border-b-2 border-slate-800 pb-3">
+      <div><div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ schule.name }} · {{ schule.ort }}</div>
+        <h1 class="mt-1 text-xl font-bold">{% block kopf %}{% endblock %}</h1>
+        <div class="text-xs text-slate-500">{% block unterkopf %}{% endblock %}</div></div>
+      <div class="text-right text-[10px] text-slate-500">Schuljahr {{ schule.schuljahr }}<br>Erstellt am {{ heute.strftime('%d.%m.%Y') }}<br><b class="text-indigo-600">Lernradar</b></div>
+    </div>
+    {% block inhalt %}{% endblock %}
+  </div>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, note_dez, note_badge, ampel, avatar, seitenkopf with context %}
+{% block titel %}Klasse {{ k.name }}{% endblock %}
+{% block inhalt %}
+<a href="{{ url_for('klassen') }}" class="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">{{ icon('arrow-left', 'h-4 w-4') }} Alle Klassen</a>
+{% call seitenkopf('Klasse ' ~ k.name, k.jahrgang.name ~ ' · Klassenleitung ' ~ lname(k.klassenlehrer) ~ ' · ' ~ analysen|length ~ ' Schüler:innen', 'users') %}
+  <a href="{{ url_for('radar', klasse=k.id) }}" class="btn btn-sekundaer">{{ icon('siren', 'h-4 w-4') }} Radar</a>
+  <a href="{{ url_for('export_klasse', kid=k.id) }}" target="_blank" class="btn btn-primaer">{{ icon('printer', 'h-4 w-4') }} Klassen-Notenspiegel</a>
+{% endcall %}
+<div class="grid gap-6 xl:grid-cols-3">
+  <div class="karte overflow-hidden xl:col-span-2">
+    <div class="karte-kopf"><div class="karte-titel">{{ icon('table', 'h-4 w-4 text-brand-600') }} Zeugnisprognose der Klasse</div></div>
+    <div class="overflow-x-auto scrollbar-dezent"><table class="tabelle">
+      <thead><tr><th>Schüler:in</th>{% for f in alle_faecher %}<th class="text-center" title="{{ f.name }}">{{ f.kuerzel }}</th>{% endfor %}<th class="text-right">Ø</th><th>Ampel</th></tr></thead>
+      <tbody>
+      {% for a in analysen|sort(attribute='risiko.score', reverse=True) %}
+        <tr class="cursor-pointer" onclick="location.href='{{ url_for('schueler', sid=a.schueler.id) }}'">
+          <td><div class="flex items-center gap-2.5">{{ avatar(a.schueler, 'h-7 w-7 text-[10px]') }}<span class="whitespace-nowrap font-medium">{{ sname(a.schueler) }}</span></div></td>
+          {% for f in alle_faecher %}<td class="text-center">{{ note_badge(a.faecher[f.id].zeugnis) }}</td>{% endfor %}
+          <td class="text-right">{{ note_dez(a.schnitt) }}</td>
+          <td>{{ ampel(a) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="karte overflow-hidden">
+    <div class="karte-kopf"><div class="karte-titel">{{ icon('clipboard-list', 'h-4 w-4 text-brand-600') }} Tests</div><a href="{{ url_for('tests', klasse=k.id) }}" class="text-xs font-semibold text-brand-600 hover:underline">Alle →</a></div>
+    <ul class="max-h-[640px] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+      {% for t in tests %}{% set st = stats[t.id] %}
+      <li><a href="{{ url_for('cockpit', tid=t.id) }}" class="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+        <div class="min-w-0 flex-1"><div class="truncate text-sm font-medium">{{ t.titel }}</div><div class="text-xs text-slate-500">{{ t.fach.kuerzel }} · {{ datum(t.datum) }}{% if st.offen %} · <span class="text-brand-600">{{ st.offen }} offen</span>{% endif %}</div></div>
+        {{ note_dez(st.schnitt) }}
+      </a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "export/_druck.html" %}
+{% from "_macros.html" import note_badge with context %}
+{% block titel %}Notenspiegel {{ k.name }}{% endblock %}
+{% block kopf %}Klassen-Notenspiegel {{ k.name }}{% endblock %}
+{% block unterkopf %}{{ k.jahrgang.name }} · Klassenleitung {{ lname(k.klassenlehrer) }} · {{ analysen|length }} Schüler:innen · Ø Note je Fach und Zeugnisprognose{% endblock %}
+{% block inhalt %}
+<table>
+  <thead><tr><th>Schüler:in</th>{% for f in faecher %}<th class="!text-center">{{ f.kuerzel }}<br><span class="normal-case tracking-normal">Ø / Progn.</span></th>{% endfor %}<th class="!text-center">Ø</th><th class="!text-center">Fehlt.</th><th>Ampel</th></tr></thead>
+  <tbody>
+  {% for a in analysen %}
+    <tr><td class="font-medium">{{ sname(a.schueler) }}</td>
+      {% for f in faecher %}{% set i = a.faecher[f.id] %}<td class="text-center whitespace-nowrap">{{ ('%.1f'|format(i.schnitt_note))|replace('.', ',') if i.schnitt_note else '–' }} {{ note_badge(i.zeugnis) }}</td>{% endfor %}
+      <td class="text-center font-semibold">{{ ('%.1f'|format(a.schnitt))|replace('.', ',') if a.schnitt else '–' }}</td>
+      <td class="text-center">{{ a.fehltermine|length }}</td>
+      <td><span class="ampel ampel-{{ a.risiko.ampel }} !py-0"><span class="ampel-punkt"></span>{{ AMPEL_TEXT[a.risiko.ampel] }}</span></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="mt-4 text-[10px] text-slate-400">Prognose = 75 % zeitlich gewichteter Notenschnitt + 25 % Trendfortschreibung; x,5 wird zugunsten der Schülerin/des Schülers gerundet.</p>
+{% endblock %}

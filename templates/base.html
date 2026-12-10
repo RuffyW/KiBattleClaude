@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titel %}Lernradar{% endblock %} · Lernradar</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%234f46e5'/><circle cx='16' cy='16' r='8' fill='none' stroke='white' stroke-width='2.5'/><circle cx='16' cy='16' r='2.5' fill='white'/></svg>">
+  <script>
+    // Dark Mode vor dem Rendern setzen (kein Flackern)
+    if (localStorage.getItem('lr-theme') === 'dark' ||
+        (!localStorage.getItem('lr-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: {
+        fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+        colors: { brand: { 50:'#eef2ff',100:'#e0e7ff',200:'#c7d2fe',300:'#a5b4fc',400:'#818cf8',500:'#6366f1',600:'#4f46e5',700:'#4338ca',800:'#3730a3',900:'#312e81' } },
+        boxShadow: { soft: '0 1px 2px rgba(15,23,42,.04), 0 4px 16px -4px rgba(15,23,42,.08)' }
+      } }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script>
+    window.LR = { notenFarben: {{ NOTEN_FARBEN|tojs }}, pseudo: {{ pseudo|tojs }} };
+  </script>
+</head>
+<body class="h-full bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200">
+{% from "_macros.html" import icon with context %}
+<div class="flex min-h-full">
+  <!-- Sidebar -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-slate-800 dark:bg-slate-900 lg:translate-x-0">
+    <div class="flex h-16 items-center gap-3 px-5">
+      <div class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-violet-600 text-white shadow-lg shadow-brand-500/30">
+        {{ icon('radar', 'h-5 w-5') }}
+      </div>
+      <div>
+        <div class="text-[15px] font-bold tracking-tight">Lernradar</div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">Frühwarnsystem</div>
+      </div>
+    </div>
+    {% set ep = request.endpoint or '' %}
+    {% macro nav(endpunkt, label, ic, aktiv_prefix, badge=None) -%}
+      {% set aktiv = ep.startswith(aktiv_prefix) %}
+      <a href="{{ url_for(endpunkt) }}" class="nav-link {{ 'nav-aktiv' if aktiv }}">
+        {{ icon(ic, 'h-[18px] w-[18px]') }}<span class="flex-1">{{ label }}</span>
+        {% if badge %}<span class="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">{{ badge }}</span>{% endif %}
+      </a>
+    {%- endmacro %}
+    <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 py-3 text-sm">
+      <div class="nav-titel">Überblick</div>
+      {{ nav('dashboard', 'Schul-Dashboard', 'layout-dashboard', 'dashboard') }}
+      {{ nav('radar', 'Frühwarn-Radar', 'siren', 'radar') }}
+      {{ nav('klassen', 'Klassen', 'users', 'klasse') }}
+      <div class="nav-titel">Unterricht</div>
+      {{ nav('tests', 'Test-Cockpit', 'clipboard-pen-line', 'test') }}
+      {{ nav('fairness', 'Fairness-Check', 'scale', 'fairness') }}
+      {{ nav('nachschreiben', 'Nachschreiben', 'calendar-clock', 'nachschreiben', nav_offen) }}
+      <div class="nav-titel">Verwaltung</div>
+      {{ nav('export', 'Export & Druck', 'printer', 'export') }}
+      {{ nav('schluessel_seite', 'Notenschlüssel', 'sliders-horizontal', 'schluessel') }}
+    </nav>
+    <div class="m-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50">
+      <div class="font-semibold text-slate-700 dark:text-slate-200">{{ schule.name }}</div>
+      <div class="mt-0.5 text-slate-500 dark:text-slate-400">{{ schule.ort }} · Schuljahr {{ schule.schuljahr }}</div>
+      <div class="mt-2 flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+        <span class="h-1.5 w-1.5 rounded-full {{ 'bg-emerald-500' if ki_aktiv else 'bg-slate-400' }}"></span>
+        {{ 'KI-Feedback aktiv' if ki_aktiv else 'KI: regelbasierter Modus' }}
+      </div>
+    </div>
+  </aside>
+  <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-slate-900/40 backdrop-blur-sm lg:hidden" onclick="LR.sidebar(false)"></div>
+
+  <!-- Hauptbereich -->
+  <div class="flex min-w-0 flex-1 flex-col lg:pl-64">
+    <header class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200/80 bg-white/80 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/80 sm:px-6">
+      <button class="icon-btn lg:hidden" onclick="LR.sidebar(true)" aria-label="Menü öffnen">{{ icon('menu') }}</button>
+      <div class="relative w-full max-w-md">
+        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">{{ icon('search', 'h-4 w-4') }}</span>
+        <input id="suche" type="search" autocomplete="off" placeholder="Schüler:in suchen …  ( / )"
+               class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-800">
+        <div id="suche-ergebnis" class="absolute left-0 right-0 top-12 hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800"></div>
+      </div>
+      <div class="ml-auto flex items-center gap-2">
+        <form method="post" action="{{ url_for('pseudonym') }}">
+          <input type="hidden" name="weiter" value="{{ request.full_path }}">
+          <button class="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition
+            {{ 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300' if pseudo else 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}"
+            title="Namen für Beamer-Präsentation durch Kürzel ersetzen">
+            {{ icon('eye-off' if pseudo else 'eye', 'h-4 w-4') }}
+            <span class="hidden sm:inline">{{ 'Pseudonym an' if pseudo else 'Pseudonym aus' }}</span>
+          </button>
+        </form>
+        <button class="icon-btn" onclick="LR.toggleDark()" aria-label="Dark Mode umschalten" title="Hell/Dunkel">
+          <span class="dark:hidden">{{ icon('moon') }}</span><span class="hidden dark:inline">{{ icon('sun') }}</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8 fade-in">
+      {% block inhalt %}{% endblock %}
+    </main>
+    <footer class="px-8 pb-6 text-center text-xs text-slate-400">
+      Lernradar · Noten werden live aus Punkten berechnet · Alle Daten bleiben auf diesem Server
+    </footer>
+  </div>
+</div>
+
+<div id="toasts" class="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script>
+  {% for kat, msg in get_flashed_messages(with_categories=true) %}
+    LR.toast({{ msg|tojs }}, {{ ('fehler' if kat == 'fehler' else 'ok')|tojs }});
+  {% endfor %}
+</script>
+{% block skripte %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, fair_badge, leer, seitenkopf with context %}
+{% block titel %}Fairness-Check{% endblock %}
+{% block inhalt %}
+{% call seitenkopf('Fairness-Check', 'Findet Tests, die statistisch aus der Reihe fallen – im Vergleich zu den übrigen Tests der Klasse, zu den eigenen Leistungen derselben Schüler:innen und zu Parallelklassen.', 'scale') %}{% endcall %}
+
+<div class="mb-5 flex flex-wrap gap-2">
+  <a href="{{ url_for('fairness') }}" class="chip {{ 'chip-aktiv' if not filt and not zeigt_alle }}">Auffällige ({{ zaehler.auffaellig + zaehler.beobachten + zaehler.leicht }})</a>
+  <a href="{{ url_for('fairness', stufe='auffaellig') }}" class="chip {{ 'chip-aktiv' if filt == 'auffaellig' }}"><span class="h-2 w-2 rounded-full bg-rose-500"></span> Auffällig schwer ({{ zaehler.auffaellig }})</a>
+  <a href="{{ url_for('fairness', stufe='beobachten') }}" class="chip {{ 'chip-aktiv' if filt == 'beobachten' }}"><span class="h-2 w-2 rounded-full bg-amber-500"></span> Beobachten ({{ zaehler.beobachten }})</a>
+  <a href="{{ url_for('fairness', stufe='leicht') }}" class="chip {{ 'chip-aktiv' if filt == 'leicht' }}"><span class="h-2 w-2 rounded-full bg-sky-500"></span> Auffällig leicht ({{ zaehler.leicht }})</a>
+  <a href="{{ url_for('fairness', alle=1) }}" class="chip {{ 'chip-aktiv' if zeigt_alle }}">Alle Tests ({{ zaehler.values()|sum }})</a>
+</div>
+
+{% if liste %}
+<div class="stagger grid gap-4 lg:grid-cols-2">
+  {% for f in liste %}{% set t = f.test %}
+  <a href="{{ url_for('fairness_detail', tid=t.id) }}" class="karte block p-5 transition hover:-translate-y-0.5 hover:shadow-lg {{ 'border-l-4 !border-l-rose-500' if f.stufe == 'auffaellig' else ('border-l-4 !border-l-amber-400' if f.stufe == 'beobachten' else '') }}">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0"><div class="text-xs font-semibold uppercase tracking-wide text-slate-400">{{ t.klasse.name }} · {{ t.fach.name }} · {{ datum(t.datum) }}</div>
+        <div class="mt-1 truncate text-lg font-semibold">{{ t.titel }}</div></div>
+      {{ fair_badge(f.stufe) }}
+    </div>
+    <div class="mt-4 grid grid-cols-3 gap-3 text-center">
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø dieser Test</div><div class="text-xl font-bold">{{ f.mittel|round|int }} %</div></div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">vs. eigene Tests</div>
+        <div class="text-xl font-bold {{ 'text-rose-600' if (f.delta_individuell or 0) <= -7 else ('text-sky-600' if (f.delta_individuell or 0) >= 7 else '') }}">{{ '+' if (f.delta_individuell or 0) > 0 }}{{ fmt(f.delta_individuell) }}</div><div class="text-[10px] text-slate-400">Prozentpunkte</div></div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">{{ 'Parallelklasse' if f.parallel else 'z-Wert Klasse' }}</div>
+        {% if f.parallel %}<div class="text-xl font-bold">{{ f.parallel[0].mittel|round|int }} %</div><div class="text-[10px] text-slate-400">{{ f.parallel[0].test.klasse.name }}</div>
+        {% else %}<div class="text-xl font-bold">{{ fmt(f.z, 1) if f.z is not none else '–' }}</div>{% endif %}</div>
+    </div>
+    {% if f.hinweise %}<p class="mt-3 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{{ f.hinweise[1] if f.hinweise|length > 1 else f.hinweise[0] }}</p>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="karte">{{ leer('Keine Tests in dieser Kategorie', 'Hier gibt es aktuell nichts Auffälliges – sehr gut!', 'badge-check', 'Alle Tests anzeigen', url_for('fairness', alle=1)) }}</div>
+{% endif %}
+
+<details class="karte mt-6 p-5 text-sm">
+  <summary class="cursor-pointer font-semibold">{{ icon('info', 'h-4 w-4 text-brand-600') }} Wie funktioniert die Erkennung?</summary>
+  <div class="mt-3 space-y-2 text-slate-600 dark:text-slate-400">
+    <p><b>Individueller Vergleich (Hauptkriterium):</b> Für jede:n Schüler:in wird das Ergebnis mit dem eigenen Schnitt in den übrigen Tests desselben Fachs verglichen. So wird die Leistungsstärke der Klasse herausgerechnet.</p>
+    <p><b>Klassenvergleich:</b> z-Wert des Testschnitts gegenüber den Schnitten aller anderen Tests der Klasse.</p>
+    <p><b>Parallelklassen:</b> Gleiches Fach im gleichen Jahrgang mit gleichem Titel oder innerhalb von 14 Tagen.</p>
+    <p><b>Auffällig schwer</b> ab −12 Prozentpunkten (oder z ≤ −2,5 bei −9), <b>Beobachten</b> ab −8, <b>Auffällig leicht</b> ab +10.</p>
+  </div>
+</details>
+{% endblock %}

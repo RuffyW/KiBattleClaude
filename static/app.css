@@ -1,0 +1,174 @@
+/* Lernradar – ergänzende Styles zu Tailwind */
+:root {
+  --n1: #059669; --n2: #65a30d; --n3: #ca8a04; --n4: #ea580c; --n5: #dc2626; --n6: #7f1d1d;
+}
+html { scroll-behavior: smooth; }
+body { font-feature-settings: "cv11", "ss01"; }
+
+.fade-in { animation: fadeIn .35s ease-out both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.stagger > * { animation: fadeIn .4s ease-out both; }
+.stagger > *:nth-child(2) { animation-delay: .04s } .stagger > *:nth-child(3) { animation-delay: .08s }
+.stagger > *:nth-child(4) { animation-delay: .12s } .stagger > *:nth-child(5) { animation-delay: .16s }
+.stagger > *:nth-child(6) { animation-delay: .2s }
+
+/* Karten */
+.karte { background: #fff; border: 1px solid rgb(226 232 240 / .8); border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px -4px rgba(15,23,42,.07); }
+.dark .karte { background: rgb(15 23 42); border-color: rgb(30 41 59); box-shadow: none; }
+.karte-kopf { display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+  padding: 1rem 1.25rem; border-bottom: 1px solid rgb(241 245 249); }
+.dark .karte-kopf { border-color: rgb(30 41 59); }
+.karte-titel { font-weight: 600; font-size: .95rem; display:flex; align-items:center; gap:.5rem; }
+
+/* Navigation */
+.nav-titel { padding: 1rem .75rem .4rem; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: rgb(148 163 184); }
+.nav-link { display:flex; align-items:center; gap:.7rem; padding:.55rem .75rem; border-radius:.65rem;
+  color: rgb(71 85 105); font-weight: 500; transition: all .15s; }
+.nav-link:hover { background: rgb(241 245 249); color: rgb(15 23 42); }
+.nav-aktiv, .nav-aktiv:hover { background: rgb(238 242 255); color: rgb(67 56 202); }
+.dark .nav-link { color: rgb(148 163 184); }
+.dark .nav-link:hover { background: rgb(30 41 59); color: #fff; }
+.dark .nav-aktiv, .dark .nav-aktiv:hover { background: rgb(99 102 241 / .15); color: rgb(165 180 252); }
+
+/* Buttons */
+.btn { display:inline-flex; align-items:center; gap:.45rem; border-radius:.7rem; padding:.55rem .95rem;
+  font-size:.875rem; font-weight:600; transition: all .15s; border:1px solid transparent; cursor:pointer; white-space: nowrap; }
+.btn:disabled { opacity:.6; cursor: not-allowed; }
+.btn-primaer { background: rgb(79 70 229); color:#fff; box-shadow: 0 4px 12px -4px rgb(79 70 229 / .6); }
+.btn-primaer:hover { background: rgb(67 56 202); }
+.btn-sekundaer { background:#fff; border-color: rgb(226 232 240); color: rgb(51 65 85); }
+.btn-sekundaer:hover { background: rgb(248 250 252); }
+.dark .btn-sekundaer { background: rgb(30 41 59); border-color: rgb(51 65 85); color: rgb(226 232 240); }
+.dark .btn-sekundaer:hover { background: rgb(51 65 85); }
+.btn-gefahr { background: rgb(254 242 242); color: rgb(185 28 28); border-color: rgb(254 202 202); }
+.dark .btn-gefahr { background: rgb(127 29 29 / .25); color: rgb(252 165 165); border-color: rgb(127 29 29 / .5); }
+.btn-klein { padding:.35rem .65rem; font-size:.8rem; border-radius:.55rem; }
+.icon-btn { display:grid; place-items:center; height:2.4rem; width:2.4rem; border-radius:.75rem; color: rgb(100 116 139);
+  border: 1px solid rgb(226 232 240); background:#fff; transition: all .15s; }
+.icon-btn:hover { background: rgb(248 250 252); color: rgb(15 23 42); }
+.dark .icon-btn { background: rgb(30 41 59); border-color: rgb(51 65 85); color: rgb(203 213 225); }
+
+/* Formulare */
+.feld { width:100%; border-radius:.65rem; border:1px solid rgb(226 232 240); background:#fff; padding:.5rem .75rem;
+  font-size:.875rem; outline: none; transition: all .15s; }
+.feld:focus { border-color: rgb(129 140 248); box-shadow: 0 0 0 4px rgb(99 102 241 / .12); }
+.dark .feld { background: rgb(30 41 59); border-color: rgb(51 65 85); color: rgb(226 232 240); }
+.feld-label { display:block; font-size:.75rem; font-weight:600; color: rgb(100 116 139); margin-bottom:.3rem; }
+input[type=range] { accent-color: rgb(79 70 229); }
+
+/* Noten-Badges – einheitliche Farben 1–6 */
+.note { display:inline-grid; place-items:center; height:1.75rem; min-width:1.75rem; padding:0 .4rem; border-radius:.5rem;
+  font-weight:700; font-size:.85rem; color:#fff; font-variant-numeric: tabular-nums; }
+.note-gross { height:2.6rem; min-width:2.6rem; font-size:1.2rem; border-radius:.75rem; }
+.note-1 { background: var(--n1); } .note-2 { background: var(--n2); } .note-3 { background: var(--n3); }
+.note-4 { background: var(--n4); } .note-5 { background: var(--n5); } .note-6 { background: var(--n6); }
+.note-leer { background: rgb(241 245 249); color: rgb(148 163 184); }
+.dark .note-leer { background: rgb(30 41 59); }
+.note-dez { font-weight:700; font-variant-numeric: tabular-nums; }
+.note-text-1 { color: var(--n1); } .note-text-2 { color: var(--n2); } .note-text-3 { color: var(--n3); }
+.note-text-4 { color: var(--n4); } .note-text-5 { color: var(--n5); } .note-text-6 { color: #b91c1c; }
+.dark .note-text-6 { color: #f87171; }
+
+/* Ampel */
+.ampel { display:inline-flex; align-items:center; gap:.4rem; border-radius:999px; padding:.2rem .6rem .2rem .45rem;
+  font-size:.75rem; font-weight:600; white-space: nowrap; }
+.ampel-punkt { height:.55rem; width:.55rem; border-radius:999px; }
+.ampel-rot { background: rgb(254 226 226); color: rgb(153 27 27); } .ampel-rot .ampel-punkt { background: rgb(220 38 38); box-shadow: 0 0 0 3px rgb(220 38 38 / .2); animation: puls 1.8s infinite; }
+.ampel-gelb { background: rgb(254 243 199); color: rgb(146 64 14); } .ampel-gelb .ampel-punkt { background: rgb(245 158 11); }
+.ampel-gruen { background: rgb(209 250 229); color: rgb(6 95 70); } .ampel-gruen .ampel-punkt { background: rgb(16 185 129); }
+.dark .ampel-rot { background: rgb(220 38 38 / .15); color: rgb(252 165 165); }
+.dark .ampel-gelb { background: rgb(245 158 11 / .15); color: rgb(252 211 77); }
+.dark .ampel-gruen { background: rgb(16 185 129 / .15); color: rgb(110 231 183); }
+@keyframes puls { 50% { box-shadow: 0 0 0 6px rgb(220 38 38 / 0); } }
+
+/* Fairness */
+.fair { display:inline-flex; border-radius:999px; padding:.2rem .6rem; font-size:.75rem; font-weight:600; white-space:nowrap; }
+.fair-auffaellig { background: rgb(254 226 226); color: rgb(153 27 27); }
+.fair-beobachten { background: rgb(254 243 199); color: rgb(146 64 14); }
+.fair-leicht { background: rgb(224 242 254); color: rgb(7 89 133); }
+.fair-ok { background: rgb(241 245 249); color: rgb(71 85 105); }
+.fair-zu_wenig { background: rgb(241 245 249); color: rgb(148 163 184); }
+.dark .fair-auffaellig { background: rgb(220 38 38 / .15); color: rgb(252 165 165); }
+.dark .fair-beobachten { background: rgb(245 158 11 / .15); color: rgb(252 211 77); }
+.dark .fair-leicht { background: rgb(14 165 233 / .15); color: rgb(125 211 252); }
+.dark .fair-ok, .dark .fair-zu_wenig { background: rgb(30 41 59); color: rgb(148 163 184); }
+
+/* KPI-Icons */
+.kpi-icon { display:grid; place-items:center; height:2.25rem; width:2.25rem; border-radius:.7rem; }
+.kpi-brand { background: rgb(238 242 255); color: rgb(79 70 229); }
+.kpi-rot { background: rgb(254 226 226); color: rgb(220 38 38); }
+.kpi-gelb { background: rgb(254 243 199); color: rgb(217 119 6); }
+.kpi-gruen { background: rgb(209 250 229); color: rgb(5 150 105); }
+.kpi-blau { background: rgb(224 242 254); color: rgb(2 132 199); }
+.dark .kpi-brand { background: rgb(99 102 241 / .15); color: rgb(165 180 252); }
+.dark .kpi-rot { background: rgb(220 38 38 / .15); color: rgb(252 165 165); }
+.dark .kpi-gelb { background: rgb(245 158 11 / .15); color: rgb(252 211 77); }
+.dark .kpi-gruen { background: rgb(16 185 129 / .15); color: rgb(110 231 183); }
+.dark .kpi-blau { background: rgb(14 165 233 / .15); color: rgb(125 211 252); }
+
+/* Tabellen */
+.tabelle { width:100%; font-size:.875rem; border-collapse: separate; border-spacing: 0; }
+.tabelle th { text-align:left; font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em;
+  color: rgb(100 116 139); padding:.7rem 1rem; background: rgb(248 250 252); border-bottom:1px solid rgb(226 232 240); white-space:nowrap; }
+.tabelle td { padding:.7rem 1rem; border-bottom:1px solid rgb(241 245 249); vertical-align: middle; }
+.tabelle tbody tr { transition: background .12s; }
+.tabelle tbody tr:hover { background: rgb(248 250 252); }
+.dark .tabelle th { background: rgb(15 23 42); color: rgb(148 163 184); border-color: rgb(30 41 59); }
+.dark .tabelle td { border-color: rgb(30 41 59); }
+.dark .tabelle tbody tr:hover { background: rgb(30 41 59 / .5); }
+
+/* Heatmap */
+.heat { display:grid; place-items:center; height:2.75rem; border-radius:.6rem; font-weight:700; font-size:.9rem;
+  color:#fff; transition: transform .15s; font-variant-numeric: tabular-nums; }
+.heat:hover { transform: scale(1.05); }
+
+/* Chips/Tabs */
+.chip { display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; padding:.35rem .8rem; font-size:.8rem;
+  font-weight:600; border:1px solid rgb(226 232 240); background:#fff; color: rgb(71 85 105); transition: all .15s; }
+.chip:hover { border-color: rgb(165 180 252); }
+.chip-aktiv { background: rgb(79 70 229); border-color: rgb(79 70 229); color:#fff; }
+.dark .chip { background: rgb(30 41 59); border-color: rgb(51 65 85); color: rgb(203 213 225); }
+.dark .chip-aktiv { background: rgb(79 70 229); border-color: rgb(79 70 229); color:#fff; }
+
+/* Cockpit-Eingabe */
+.punkt-input { width: 5.5rem; text-align:right; font-variant-numeric: tabular-nums; font-weight:600; }
+.zeile-fokus { background: rgb(238 242 255) !important; }
+.dark .zeile-fokus { background: rgb(99 102 241 / .12) !important; }
+.feld-fehler { border-color: rgb(239 68 68) !important; box-shadow: 0 0 0 4px rgb(239 68 68 / .12) !important; }
+.gespeichert { animation: blink 1s ease-out; }
+@keyframes blink { 0% { background: rgb(209 250 229); } 100% { background: transparent; } }
+kbd { font-family: ui-monospace, monospace; font-size:.7rem; padding:.1rem .35rem; border-radius:.3rem;
+  border:1px solid rgb(203 213 225); border-bottom-width:2px; background:#fff; color: rgb(71 85 105); }
+.dark kbd { background: rgb(30 41 59); border-color: rgb(71 85 105); color: rgb(203 213 225); }
+
+/* Skeleton / Spinner */
+.skeleton { background: linear-gradient(90deg, rgb(241 245 249) 25%, rgb(226 232 240) 50%, rgb(241 245 249) 75%);
+  background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: .5rem; }
+.dark .skeleton { background: linear-gradient(90deg, rgb(30 41 59) 25%, rgb(51 65 85) 50%, rgb(30 41 59) 75%); background-size: 200% 100%; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.spinner { height:1rem; width:1rem; border-radius:999px; border:2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Toasts */
+.toast { pointer-events:auto; display:flex; gap:.6rem; align-items:flex-start; border-radius:.85rem; padding:.8rem 1rem;
+  font-size:.85rem; background: rgb(15 23 42); color:#fff; box-shadow: 0 10px 30px -10px rgba(0,0,0,.4);
+  animation: toastIn .25s ease-out both; }
+.toast-fehler { background: rgb(185 28 28); }
+@keyframes toastIn { from { opacity:0; transform: translateY(10px) scale(.98); } to { opacity:1; transform:none; } }
+
+/* Risikobalken */
+.risiko-balken { height:.4rem; border-radius:999px; background: rgb(241 245 249); overflow:hidden; }
+.dark .risiko-balken { background: rgb(30 41 59); }
+.risiko-balken > div { height:100%; border-radius:999px; transition: width .6s ease-out; }
+
+.scrollbar-dezent::-webkit-scrollbar { height: 8px; width: 8px; }
+.scrollbar-dezent::-webkit-scrollbar-thumb { background: rgb(203 213 225); border-radius: 8px; }
+
+@media print {
+  aside, header, footer, #toasts, .no-print { display: none !important; }
+  .lg\:pl-64 { padding-left: 0 !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .karte { box-shadow: none !important; border-color: #ddd !important; }
+}

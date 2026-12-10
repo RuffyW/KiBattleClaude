@@ -1,0 +1,30 @@
+{% extends "export/_druck.html" %}
+{% from "_macros.html" import note_badge with context %}
+{% block titel %}Notenspiegel {{ t.titel }}{% endblock %}
+{% block kopf %}Notenspiegel: {{ t.titel }}{% endblock %}
+{% block unterkopf %}Klasse {{ t.klasse.name }} · {{ t.fach.name }} · {{ datum(t.datum) }} · {{ fmt(t.gesamtpunkte) }} Punkte · Lehrkraft {{ lname(t.lehrkraft) }} · Schlüssel: {{ t.schluessel_name }}{% endblock %}
+{% block inhalt %}
+<table class="mb-5 text-center">
+  <thead><tr><th class="!text-center">Note</th>{% for n in range(1,7) %}<th class="!text-center">{{ n }} · {{ NOTEN_TEXT[n] }}</th>{% endfor %}<th class="!text-center">Ø Note</th></tr></thead>
+  <tbody>
+    <tr><td class="font-semibold">Anzahl</td>{% for n in range(1,7) %}<td class="text-lg font-bold">{{ stat.verteilung[n] }}</td>{% endfor %}<td class="text-lg font-bold">{{ ('%.2f'|format(stat.schnitt))|replace('.', ',') if stat.schnitt else '–' }}</td></tr>
+    <tr><td class="font-semibold">Mindestens</td>{% set gr = t.grenzen_liste %}{% for n in range(1,6) %}<td>{{ [gr|map(attribute=n-1)|min] |first }} %</td>{% endfor %}<td>darunter</td><td>Ø {{ stat.schnitt_prozent|round|int if stat.schnitt_prozent is not none else '–' }} %</td></tr>
+  </tbody>
+</table>
+{% set mx = [stat.verteilung.values()|max, 1]|max %}
+<div class="mb-6 flex h-28 items-end gap-3 border-b border-slate-300 px-8">
+  {% for n in range(1,7) %}<div class="flex flex-1 flex-col items-center justify-end"><div class="text-[10px] font-semibold">{{ stat.verteilung[n] }}</div><div class="w-full rounded-t" style="height:{{ 4 + 90 * stat.verteilung[n] / mx }}px;background:{{ NOTEN_FARBEN[n] }}"></div></div>{% endfor %}
+</div>
+<table>
+  <thead><tr><th>#</th><th>Schüler:in</th><th class="!text-right">Punkte</th><th class="!text-right">Prozent</th><th class="!text-center">Note</th><th>Status / Bemerkung</th></tr></thead>
+  <tbody>
+  {% for e in zeilen %}
+    <tr><td class="text-slate-400">{{ loop.index }}</td><td class="font-medium">{{ sname(e.schueler) }}</td>
+      <td class="text-right">{{ fmt(e.punkte) if e.punkte is not none else '–' }}</td><td class="text-right">{{ e.prozent ~ ' %' if e.prozent is not none else '–' }}</td>
+      <td class="text-center">{{ note_badge(e.note) }}</td>
+      <td class="text-slate-500">{{ 'gefehlt' if e.status == 'gefehlt' else ('nachgeschrieben' if e.status == 'nachgeschrieben' else ('nicht eingetragen' if e.punkte is none else '')) }}{{ ' · ' ~ e.bemerkung if e.bemerkung }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="mt-4 text-[10px] text-slate-400">Prozent = RUNDEN(Punkte × 100 / Gesamtpunkte). {{ stat.gefehlt }} gefehlt, {{ stat.offen }} nicht eingetragen.</p>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% macro icon(name, cls='h-5 w-5') -%}
+<i data-lucide="{{ name }}" class="{{ cls }} inline-block shrink-0"></i>
+{%- endmacro %}
+
+{% macro note_badge(n, gross=False) -%}
+{% if n %}<span class="note note-{{ n }} {{ 'note-gross' if gross }}" title="{{ NOTEN_TEXT[n] }}">{{ n }}</span>
+{%- else %}<span class="note note-leer">–</span>{% endif %}
+{%- endmacro %}
+
+{% macro note_dez(x) -%}
+{% if x is not none %}{% set n = [[(x + 0.5)|int, 1]|max, 6]|min %}<span class="note-dez note-text-{{ n }}">{{ ('%.1f'|format(x))|replace('.', ',') }}</span>
+{%- else %}<span class="text-slate-400">–</span>{% endif %}
+{%- endmacro %}
+
+{% macro ampel(a, mit_text=True) -%}
+{% set c = a.risiko.ampel %}
+<span class="ampel ampel-{{ c }}"><span class="ampel-punkt"></span>{% if mit_text %}{{ AMPEL_TEXT[c] }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro fair_badge(stufe) -%}
+<span class="fair fair-{{ stufe }}">{{ FAIR_TEXT[stufe] }}</span>
+{%- endmacro %}
+
+{% macro avatar(s, cls='h-9 w-9 text-xs') -%}
+{% set farben = ['bg-indigo-100 text-indigo-700','bg-sky-100 text-sky-700','bg-emerald-100 text-emerald-700','bg-amber-100 text-amber-700','bg-rose-100 text-rose-700','bg-violet-100 text-violet-700'] %}
+<span class="grid {{ cls }} shrink-0 place-items-center rounded-full font-semibold {{ farben[s.id % 6] }} dark:bg-opacity-20">{{ initialen(s) }}</span>
+{%- endmacro %}
+
+{% macro kpi(titel, wert, unter='', ic='activity', farbe='brand', href=None) -%}
+<{{ 'a href=' ~ href if href else 'div' }} class="karte group block p-5 {{ 'hover:-translate-y-0.5 hover:shadow-lg transition' if href }}">
+  <div class="flex items-start justify-between">
+    <div class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ titel }}</div>
+    <span class="kpi-icon kpi-{{ farbe }}">{{ icon(ic, 'h-[18px] w-[18px]') }}</span>
+  </div>
+  <div class="mt-2 text-3xl font-bold tracking-tight">{{ wert }}</div>
+  {% if unter %}<div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ unter|safe }}</div>{% endif %}
+</{{ 'a' if href else 'div' }}>
+{%- endmacro %}
+
+{% macro leer(titel, text, ic='inbox', aktion=None, aktion_url=None) -%}
+<div class="flex flex-col items-center justify-center px-6 py-14 text-center">
+  <div class="grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">{{ icon(ic, 'h-7 w-7') }}</div>
+  <div class="mt-4 font-semibold">{{ titel }}</div>
+  <p class="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{{ text }}</p>
+  {% if aktion %}<a href="{{ aktion_url }}" class="btn btn-primaer mt-5">{{ aktion }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro seitenkopf(titel, unter='', ic=None) -%}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="flex items-center gap-2.5 text-2xl font-bold tracking-tight">{% if ic %}<span class="text-brand-600 dark:text-brand-400">{{ icon(ic, 'h-6 w-6') }}</span>{% endif %}{{ titel }}</h1>
+    {% if unter %}<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ unter|safe }}</p>{% endif %}
+  </div>
+  <div class="flex flex-wrap items-center gap-2">{{ caller() if caller }}</div>
+</div>
+{%- endmacro %}
