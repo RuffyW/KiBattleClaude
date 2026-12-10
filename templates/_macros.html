@@ -22,19 +22,38 @@
 {%- endmacro %}
 
 {% macro avatar(s, cls='h-9 w-9 text-xs') -%}
-{% set farben = ['bg-indigo-100 text-indigo-700','bg-sky-100 text-sky-700','bg-emerald-100 text-emerald-700','bg-amber-100 text-amber-700','bg-rose-100 text-rose-700','bg-violet-100 text-violet-700'] %}
-<span class="grid {{ cls }} shrink-0 place-items-center rounded-full font-semibold {{ farben[s.id % 6] }} dark:bg-opacity-20">{{ initialen(s) }}</span>
+{# Sechs ruhige Tönungen; im Dark Mode als transparente Flächen, damit sie nicht leuchten #}
+{% set farben = ['bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+                 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+                 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+                 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+                 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+                 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'] %}
+<span class="grid {{ cls }} shrink-0 place-items-center rounded-full font-semibold ring-1 ring-inset ring-slate-900/5 dark:ring-white/10 {{ farben[s.id % 6] }}">{{ initialen(s) }}</span>
 {%- endmacro %}
 
 {% macro kpi(titel, wert, unter='', ic='activity', farbe='brand', href=None) -%}
-<{{ 'a href=' ~ href if href else 'div' }} class="karte group block p-5 {{ 'hover:-translate-y-0.5 hover:shadow-lg transition' if href }}">
-  <div class="flex items-start justify-between">
-    <div class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ titel }}</div>
-    <span class="kpi-icon kpi-{{ farbe }}">{{ icon(ic, 'h-[18px] w-[18px]') }}</span>
+{# KPI: Zahl ist der Held – semibold, tabular, enges Tracking; Icon tritt zurück #}
+<{{ 'a href=' ~ href if href else 'div' }} class="karte group block p-5 {{ 'karte-link' if href }}">
+  <div class="flex items-center justify-between gap-2">
+    <div class="text-[13px] font-medium text-slate-500 dark:text-slate-400">{{ titel }}</div>
+    <span class="kpi-icon kpi-{{ farbe }}">{{ icon(ic, 'h-4 w-4') }}</span>
   </div>
-  <div class="mt-2 text-3xl font-bold tracking-tight">{{ wert }}</div>
-  {% if unter %}<div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ unter|safe }}</div>{% endif %}
+  <div class="mt-3 text-[2rem] font-semibold leading-none tracking-tight tabular-nums text-slate-900 dark:text-white">{{ wert }}</div>
+  {% if unter %}<div class="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{{ unter|safe }}</div>{% endif %}
+  {% if caller %}<div class="mt-3">{{ caller() }}</div>{% endif %}
 </{{ 'a' if href else 'div' }}>
+{%- endmacro %}
+
+{% macro kopf(eyebrow, titel, rechts='') -%}
+{# Kartenkopf: kleine Einordnung oben, darunter die Aussage der Grafik #}
+<div class="karte-kopf">
+  <div class="min-w-0">
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{{ eyebrow }}</div>
+    <div class="mt-0.5 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{{ titel }}</div>
+  </div>
+  {% if rechts %}<div class="shrink-0">{{ rechts|safe }}</div>{% endif %}
+</div>
 {%- endmacro %}
 
 {% macro leer(titel, text, ic='inbox', aktion=None, aktion_url=None) -%}
@@ -47,10 +66,10 @@
 {%- endmacro %}
 
 {% macro seitenkopf(titel, unter='', ic=None) -%}
-<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-  <div>
-    <h1 class="flex items-center gap-2.5 text-2xl font-bold tracking-tight">{% if ic %}<span class="text-brand-600 dark:text-brand-400">{{ icon(ic, 'h-6 w-6') }}</span>{% endif %}{{ titel }}</h1>
-    {% if unter %}<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ unter|safe }}</p>{% endif %}
+<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+  <div class="min-w-0">
+    <h1 class="text-[1.65rem] font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">{{ titel }}</h1>
+    {% if unter %}<p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">{{ unter|safe }}</p>{% endif %}
   </div>
   <div class="flex flex-wrap items-center gap-2">{{ caller() if caller }}</div>
 </div>

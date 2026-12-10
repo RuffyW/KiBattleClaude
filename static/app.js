@@ -103,6 +103,7 @@
     const an = document.documentElement.classList.toggle('dark');
     localStorage.setItem('lr-theme', an ? 'dark' : 'light');
     LR.chartsAktualisieren();
+    document.dispatchEvent(new CustomEvent('lr:theme'));   // Seiten mit eigener Farblogik (Heatmap, Trend) reagieren
   };
   LR.chartTheme();
 

@@ -138,9 +138,45 @@ def dashboard():
     top = sorted(analysen, key=lambda a: -a["risiko"]["score"])[:6]
     klassen_schnitt = {k["id"]: mittel([e["note"] for t in D.tests_klasse(k["id"]) for e in D.bewertet(t["id"])])
                        for k in D.klassen.values()}
-    return render_template("dashboard.html", zahlen=kpi, klassen_schnitt=klassen_schnitt, heat=heat, heat_json=heat_json, trend=D.trend(),
+    trend = D.trend()
+    befund = _dashboard_befunde(D, kpi, heat, trend, vert)
+    return render_template("dashboard.html", zahlen=kpi, klassen_schnitt=klassen_schnitt, heat=heat, heat_json=heat_json,
+                           trend=trend, befund=befund,
                            verteilung=vert, top=top, auffaellig=auff[:5], offen_tests=offen_tests,
                            klassen=list(D.klassen.values()), faecher=list(D.faecher.values()))
+
+
+def _dz(x, n=1):
+    return (f"{x:.{n}f}").replace(".", ",")
+
+
+def _dashboard_befunde(D, kpi, heat, trend, vert):
+    """Diagrammtitel, die die Erkenntnis aussprechen – nicht den Diagrammtyp."""
+    schnitt = kpi["schnitt"] or 0
+    # Heatmap: Zellen, die deutlich schlechter als der Schulschnitt sind
+    ausreisser = sorted(((v["schnitt"], k, f) for (k, f), v in heat.items()
+                         if v["schnitt"] and v["schnitt"] - schnitt >= 0.4), reverse=True)[:2]
+    if ausreisser:
+        teile = [f"{D.faecher[f]['name']} in {D.klassen[k]['name']}" for _, k, f in ausreisser]
+        heat_titel = f"{' und '.join(teile)} fallen deutlich ab"
+    else:
+        heat_titel = f"Alle Klassen und Fächer liegen nah am Schulschnitt von {_dz(schnitt)}"
+    # Trend: erster vs. letzter Abschnitt der Schulreihe
+    reihe = [w for w in (trend["reihen"][0]["werte"] if trend["reihen"] else []) if w is not None]
+    if len(reihe) >= 2:
+        diff = reihe[-1] - reihe[0]
+        if abs(diff) < 0.1:
+            trend_titel = f"Schulschnitt seit Schuljahresbeginn stabil bei {_dz(reihe[-1])}"
+        else:
+            richtung = "verschlechtert" if diff > 0 else "verbessert"
+            trend_titel = f"Schulschnitt hat sich {richtung}: {_dz(reihe[0])} → {_dz(reihe[-1])}"
+    else:
+        trend_titel = "Noch zu wenige Tests für einen Trend"
+    summe = sum(vert.values()) or 1
+    mitte = round(100 * (vert[3] + vert[4]) / summe)
+    schwach = round(100 * (vert[5] + vert[6]) / summe)
+    vert_titel = f"{mitte} % der Ergebnisse sind 3 oder 4, {schwach} % mangelhaft oder schlechter"
+    return {"heat": heat_titel, "trend": trend_titel, "verteilung": vert_titel}
 
 
 # ------------------------------------------------------------------ Radar

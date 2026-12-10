@@ -13,8 +13,17 @@ body { font-feature-settings: "cv11", "ss01"; }
 .stagger > *:nth-child(6) { animation-delay: .2s }
 
 /* Karten */
-.karte { background: #fff; border: 1px solid rgb(226 232 240 / .8); border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px -4px rgba(15,23,42,.07); }
+/* Schatten leicht slate-getönt statt schwarz; Rahmen zurückhaltend (slate-200/70) */
+.karte { background: #fff; border: 1px solid rgb(226 232 240 / .7); border-radius: 1rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 6px 20px -8px rgb(51 65 85 / .10); }
+/* Klickbare Karten: dezentes Anheben + Brand-getönter Schatten als Hover-Signal */
+.karte-link { transition: transform .2s ease-out, box-shadow .2s ease-out, border-color .2s ease-out; }
+.karte-link:hover { transform: translateY(-2px); border-color: rgb(199 210 254);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 12px 28px -10px rgb(79 70 229 / .22); }
+.dark .karte-link:hover { border-color: rgb(67 56 202 / .6); box-shadow: 0 12px 28px -12px rgb(99 102 241 / .35); }
+/* Zahlen in Tabellen immer gleich breit, damit Spalten ruhig bleiben */
+td, .tabular { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid rgb(99 102 241); outline-offset: 2px; border-radius: .4rem; }
 .dark .karte { background: rgb(15 23 42); border-color: rgb(30 41 59); box-shadow: none; }
 .karte-kopf { display:flex; align-items:center; justify-content:space-between; gap:.75rem;
   padding: 1rem 1.25rem; border-bottom: 1px solid rgb(241 245 249); }
@@ -96,7 +105,7 @@ input[type=range] { accent-color: rgb(79 70 229); }
 .dark .fair-ok, .dark .fair-zu_wenig { background: rgb(30 41 59); color: rgb(148 163 184); }
 
 /* KPI-Icons */
-.kpi-icon { display:grid; place-items:center; height:2.25rem; width:2.25rem; border-radius:.7rem; }
+.kpi-icon { display:grid; place-items:center; height:2rem; width:2rem; border-radius:.6rem; }
 .kpi-brand { background: rgb(238 242 255); color: rgb(79 70 229); }
 .kpi-rot { background: rgb(254 226 226); color: rgb(220 38 38); }
 .kpi-gelb { background: rgb(254 243 199); color: rgb(217 119 6); }
