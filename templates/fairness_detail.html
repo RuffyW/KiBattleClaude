@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, fair_badge, leer with context %}
+{% from "_macros.html" import icon, fair_badge, leer, kopf with context %}
 {% block titel %}Fairness: {{ t.titel }}{% endblock %}
 {% block inhalt %}
 <a href="{{ url_for('fairness') }}" class="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600">{{ icon('arrow-left', 'h-4 w-4') }} Fairness-Check</a>
 <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
   <div>
     <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">{{ t.klasse.name }} · {{ t.fach.name }} · {{ datum(t.datum) }} {{ fair_badge(fr.stufe) }}</div>
-    <h1 class="mt-1 text-2xl font-bold tracking-tight">{{ t.titel }}</h1>
+    <h1 class="mt-1 text-2xl font-semibold tracking-tight tabular-nums tracking-tight">{{ t.titel }}</h1>
     <p class="mt-1 text-sm text-slate-500">{{ stat.bewertet }} bewertete Arbeiten · {{ fmt(t.gesamtpunkte) }} Punkte · aktueller Schlüssel: <b>{{ t.schluessel_name }}</b></p>
   </div>
   <a href="{{ url_for('cockpit', tid=t.id) }}" class="btn btn-sekundaer">{{ icon('clipboard-pen-line', 'h-4 w-4') }} Zum Cockpit</a>
@@ -16,13 +16,14 @@
 <div class="karte">{{ leer('Zu wenige Ergebnisse', 'Für eine statistische Bewertung werden mindestens 5 bewertete Arbeiten benötigt.', 'chart-no-axes-column', 'Punkte eintragen', url_for('cockpit', tid=t.id)) }}</div>
 {% else %}
 <div class="grid gap-6 xl:grid-cols-3">
-  <div class="karte p-5">
-    <div class="karte-titel mb-4">{{ icon('microscope', 'h-4 w-4 text-brand-600') }} Befund</div>
+  <div class="karte">
+    {{ kopf('Befund', {'auffaellig': 'Test war auffällig schwer', 'beobachten': 'Etwas schwerer als üblich', 'leicht': 'Test fiel auffällig leicht aus'}.get(fr.stufe, 'Kein Hinweis auf unfaire Bewertung'), fair_badge(fr.stufe)) }}
+    <div class="p-5">
     <div class="grid grid-cols-2 gap-3">
-      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø dieser Test</div><div class="text-2xl font-bold">{{ fr.mittel|round|int }} %</div></div>
-      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø übrige Tests</div><div class="text-2xl font-bold">{{ fr.klassen_mittel|round|int if fr.klassen_mittel is not none else '–' }} %</div></div>
-      <div class="rounded-xl p-3 {{ 'bg-rose-50 dark:bg-rose-500/10' if (fr.delta_individuell or 0) <= -7 else 'bg-slate-50 dark:bg-slate-800/60' }}"><div class="text-[11px] text-slate-500">vs. eigene Leistungen</div><div class="text-2xl font-bold {{ 'text-rose-600' if (fr.delta_individuell or 0) <= -7 }}">{{ '+' if (fr.delta_individuell or 0) > 0 }}{{ fmt(fr.delta_individuell) }}</div><div class="text-[10px] text-slate-400">Prozentpunkte</div></div>
-      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">z-Wert (Klasse)</div><div class="text-2xl font-bold">{{ fmt(fr.z, 1) if fr.z is not none else '–' }}</div></div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø dieser Test</div><div class="text-2xl font-semibold tracking-tight tabular-nums">{{ fr.mittel|round|int }} %</div></div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø übrige Tests</div><div class="text-2xl font-semibold tracking-tight tabular-nums">{{ fr.klassen_mittel|round|int if fr.klassen_mittel is not none else '–' }} %</div></div>
+      <div class="rounded-xl p-3 {{ 'bg-rose-50 dark:bg-rose-500/10' if (fr.delta_individuell or 0) <= -7 else 'bg-slate-50 dark:bg-slate-800/60' }}"><div class="text-[11px] text-slate-500">vs. eigene Leistungen</div><div class="text-2xl font-semibold tracking-tight tabular-nums {{ 'text-rose-600' if (fr.delta_individuell or 0) <= -7 }}">{{ '+' if (fr.delta_individuell or 0) > 0 }}{{ fmt(fr.delta_individuell) }}</div><div class="text-[10px] text-slate-400">Prozentpunkte</div></div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">z-Wert (Klasse)</div><div class="text-2xl font-semibold tracking-tight tabular-nums">{{ fmt(fr.z, 1) if fr.z is not none else '–' }}</div></div>
     </div>
     <ul class="mt-4 space-y-2 text-sm">
       {% for h in fr.hinweise %}<li class="flex gap-2"><span class="mt-0.5 text-brand-500">{{ icon('chevron-right', 'h-4 w-4') }}</span><span>{{ h }}</span></li>{% endfor %}
@@ -32,17 +33,22 @@
         <b>Empfehlung:</b> Test war vermutlich zu schwer oder nicht passend zum Unterricht. Prüfe den Schlüssel – Vorschlag: alle Grenzen um {{ fr.vorschlag }} Prozentpunkte senken.
       </div>
     {% endif %}
+    </div>
   </div>
   <div class="karte xl:col-span-2">
-    <div class="karte-kopf"><div class="karte-titel">{{ icon('chart-column', 'h-4 w-4 text-brand-600') }} Ø Prozent aller Tests der Klasse {{ t.klasse.name }}</div><span class="text-xs text-slate-400">dieser Test hervorgehoben</span></div>
-    <div class="p-5"><div class="h-72"><canvas id="vergleich"></canvas></div></div>
+    {{ kopf('Ø Prozent aller Tests · ' ~ t.klasse.name, vtitel) }}
+    <div class="px-5 pb-4 pt-3"><div class="h-[26rem]"><canvas id="vergleich"></canvas></div>
+      <p class="mt-2 text-xs text-slate-400">Dieser Test farbig, gleiches Fach dunkelgrau, andere Fächer hellgrau. Gestrichelt: Ø der übrigen Tests.</p></div>
   </div>
 </div>
 
 <div class="karte mt-6">
+  {# Titel wird live aus der Simulation erzeugt, damit er immer die aktuelle Aussage trägt #}
   <div class="karte-kopf">
-    <div class="karte-titel">{{ icon('sliders-horizontal', 'h-4 w-4 text-violet-500') }} Schlüssel-Simulator</div>
-    <span class="text-xs text-slate-400">Schieberegler bewegen – Verteilung ändert sich live</span>
+    <div class="min-w-0">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Schlüssel-Simulator · Regler bewegen</div>
+      <div id="sim-titel" class="mt-0.5 text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">Wie verändert ein anderer Schlüssel die Noten?</div>
+    </div>
   </div>
   <div class="grid gap-6 p-5 xl:grid-cols-5">
     <div class="xl:col-span-2">
@@ -61,9 +67,9 @@
     </div>
     <div class="xl:col-span-3">
       <div class="grid grid-cols-3 gap-3 text-center">
-        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø Note</div><div class="text-xl font-bold"><span id="s-alt">–</span> <span class="text-slate-400">→</span> <span id="s-neu" class="text-violet-600 dark:text-violet-400">–</span></div></div>
-        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Note 5/6</div><div class="text-xl font-bold"><span id="q-alt">–</span> <span class="text-slate-400">→</span> <span id="q-neu" class="text-violet-600 dark:text-violet-400">–</span></div></div>
-        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Geänderte Noten</div><div class="text-xl font-bold" id="geaendert">0</div></div>
+        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Ø Note</div><div class="text-xl font-semibold tracking-tight tabular-nums"><span id="s-alt">–</span> <span class="text-slate-400">→</span> <span id="s-neu" class="text-violet-600 dark:text-violet-400">–</span></div></div>
+        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Note 5/6</div><div class="text-xl font-semibold tracking-tight tabular-nums"><span id="q-alt">–</span> <span class="text-slate-400">→</span> <span id="q-neu" class="text-violet-600 dark:text-violet-400">–</span></div></div>
+        <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div class="text-[11px] text-slate-500">Geänderte Noten</div><div class="text-xl font-semibold tracking-tight tabular-nums" id="geaendert">0</div></div>
       </div>
       <div class="mt-4 h-60"><canvas id="sim"></canvas></div>
       <div id="aenderungen" class="mt-3 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto text-xs"></div>
@@ -77,14 +83,34 @@
 {% if fr.stufe != 'zu_wenig' %}
 <script>
 (function () {
+  // Vergleich: nur der geprüfte Test trägt Farbe, Referenzlinie = Ø der übrigen Tests
   const vergleich = {{ vergleich|tojs }};
-  new Chart(document.getElementById('vergleich'), {
+  const REF = {{ fr.klassen_mittel|tojs }};
+  const AKZENT = {{ ('#e11d48' if fr.stufe in ('auffaellig', 'beobachten') else '#4f46e5')|tojs }};
+  const balkenFarben = () => vergleich.map(v => v.aktuell ? AKZENT
+    : (v.gleiches_fach ? (LR.istDunkel() ? '#64748b' : '#94a3b8') : (LR.istDunkel() ? '#334155' : '#e2e8f0')));
+  const refLinie = { id: 'ref', afterDatasetsDraw(c) {
+    if (REF === null) return;
+    const y = c.scales.y.getPixelForValue(REF), ctx = c.ctx;
+    ctx.save(); ctx.strokeStyle = LR.istDunkel() ? '#cbd5e1' : '#475569'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(c.chartArea.left, y); ctx.lineTo(c.chartArea.right, y); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle = ctx.strokeStyle; ctx.font = '600 11px Inter'; ctx.textAlign = 'right';
+    ctx.fillText('Ø übrige ' + Math.round(REF) + ' %', c.chartArea.right, y - 7);
+    // Wert direkt über dem hervorgehobenen Balken
+    const i = vergleich.findIndex(v => v.aktuell);
+    if (i >= 0) { const b = c.getDatasetMeta(0).data[i]; ctx.textAlign = 'center'; ctx.fillStyle = AKZENT;
+      ctx.fillText(vergleich[i].wert + ' %', b.x, b.y - 8); }
+    ctx.restore(); } };
+  const vchart = new Chart(document.getElementById('vergleich'), {
     type: 'bar',
     data: { labels: vergleich.map(v => v.label), datasets: [{ data: vergleich.map(v => v.wert),
-      backgroundColor: vergleich.map(v => v.aktuell ? '#e11d48' : 'rgba(99,102,241,.35)'), borderRadius: 5 }] },
+      backgroundColor: balkenFarben(), borderRadius: 4, maxBarThickness: 28 }] },
     options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { title: c => vergleich[c[0].dataIndex].titel, label: c => 'Ø ' + c.raw + ' %' } } },
-      scales: { y: { min: 0, max: 100, ticks: { callback: v => v + ' %' }, grid: { color: Chart.defaults.borderColor } }, x: { grid: { display: false }, ticks: { maxRotation: 70, minRotation: 50, font: { size: 10 } } } } }
+      scales: { y: { min: 0, max: 100, border: { display: false }, ticks: { callback: v => v + ' %', stepSize: 25 }, grid: { color: Chart.defaults.borderColor } },
+                x: { border: { display: false }, grid: { display: false }, ticks: { maxRotation: 70, minRotation: 50, font: { size: 10 } } } } },
+    plugins: [refLinie]
   });
+  document.addEventListener('lr:theme', () => { vchart.data.datasets[0].backgroundColor = balkenFarben(); vchart.update('none'); });
 
   // ---------------- Simulator ----------------
   const GESAMT = {{ t.gesamtpunkte|tojs }};
@@ -138,6 +164,10 @@
     document.getElementById('q-neu').textContent = neu.v[4] + neu.v[5];
     const diff = WERTE.map((w, i) => ({ w, a: alt.noten[i], n: neu.noten[i] })).filter(x => x.a !== x.n);
     document.getElementById('geaendert').textContent = diff.length;
+    const q0 = alt.v[4] + alt.v[5], q1 = neu.v[4] + neu.v[5];
+    document.getElementById('sim-titel').textContent = diff.length === 0
+      ? 'Mit diesem Schlüssel bleiben alle Noten gleich'
+      : `${diff.length} Note${diff.length === 1 ? '' : 'n'} ändern sich – Note 5/6: ${q0} → ${q1}, Ø ${f(alt.schnitt)} → ${f(neu.schnitt)}`;
     const esc = t => { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
     document.getElementById('aenderungen').innerHTML = diff.map(x =>
       `<span class="rounded-full border border-slate-200 px-2 py-0.5 dark:border-slate-700">${esc(x.w.name)}: <b class="note-text-${x.a}">${x.a}</b> → <b class="note-text-${x.n}">${x.n}</b></span>`).join('');

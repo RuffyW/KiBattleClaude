@@ -239,8 +239,61 @@ def schueler(sid):
               for e in D.bewertet(t["id"])]
         radar_daten["klasse"].append(round(mittel(ps)) if ps else 0)
     klassen_schueler = [s for s in D.schueler.values() if s["klasse_id"] == a["schueler"]["klasse_id"]]
+    # Fächer, die im Verlauf farbig hervorgehoben werden (alle anderen bleiben grau)
+    for l, i in zip(linien, faecher):
+        l["faellt"] = i["anzahl"] >= 3 and (i["trend"] <= -4 or i["serie"] >= 2)
+    vergleich_faecher = [{"fach": i["fach"]["name"], "kuerzel": i["fach"]["kuerzel"],
+                          "wert": radar_daten["schueler"][k], "klasse": radar_daten["klasse"][k]}
+                         for k, i in enumerate(faecher) if i["schnitt_prozent"] is not None]
     return render_template("schueler.html", a=a, s=a["schueler"], linien=linien, radar=radar_daten,
-                           feedback=_feedback_laden(sid), klassen_schueler=klassen_schueler)
+                           feedback=_feedback_laden(sid), klassen_schueler=klassen_schueler,
+                           vergleich_faecher=vergleich_faecher,
+                           befund=_profil_befunde(faecher, vergleich_faecher))
+
+
+def _profil_befunde(faecher, vergleich):
+    """Titel der Profil-Grafiken: jeweils die wichtigste Aussage statt des Diagrammtyps."""
+    b = {}
+    # Verlauf: stärkster Abfall (längste Serie, dann steilster Trend)
+    fallend = sorted([i for i in faecher if i["anzahl"] >= 3 and (i["trend"] <= -4 or i["serie"] >= 2)],
+                     key=lambda i: (-i["serie"], i["trend"]))
+    if fallend:
+        i = fallend[0]
+        w = i["werte"]
+        n = max(i["serie"], 1)
+        teil = f"{i['fach']['name']} fällt seit {n} Test{'s' if n != 1 else ''} ({w[-(n + 1)]['prozent']} % → {w[-1]['prozent']} %)"
+        rest = [x["fach"]["name"] for x in fallend[1:3]]
+        b["verlauf"] = teil + (f"; auch {_aufzaehlung(rest)} {'sinkt' if len(rest) == 1 else 'sinken'}" if rest else "")
+    elif faecher:
+        b["verlauf"] = "Kein Fach fällt ab – die Leistungen sind stabil"
+    else:
+        b["verlauf"] = "Noch keine Ergebnisse"
+    # Vergleich mit der Klasse
+    unter = [v for v in vergleich if v["wert"] - v["klasse"] <= -8]
+    ueber = [v for v in vergleich if v["wert"] - v["klasse"] >= 8]
+    if unter:
+        b["vergleich"] = "Deutlich unter Klassenschnitt in " + _aufzaehlung([v["fach"] for v in unter])
+    elif ueber:
+        b["vergleich"] = "Über Klassenschnitt in " + _aufzaehlung([v["fach"] for v in ueber])
+    else:
+        b["vergleich"] = "In allen Fächern nah am Klassenschnitt"
+    # Zeugnisprognose
+    mit = [i for i in faecher if i["zeugnis"]]
+    krit = [i["fach"]["name"] for i in mit if i["zeugnis"] >= 5]
+    knapp = [i["fach"]["name"] for i in mit if i["zeugnis"] == 4]
+    if krit:
+        b["prognose"] = "Voraussichtlich mangelhaft in " + _aufzaehlung(krit)
+    elif knapp:
+        b["prognose"] = "Alles mindestens ausreichend – knapp in " + _aufzaehlung(knapp)
+    elif mit:
+        b["prognose"] = "Alle Fächer voraussichtlich befriedigend oder besser"
+    else:
+        b["prognose"] = "Noch keine Prognose möglich"
+    return b
+
+
+def _aufzaehlung(namen):
+    return namen[0] if len(namen) == 1 else ", ".join(namen[:-1]) + " und " + namen[-1]
 
 
 @app.route("/api/schueler/<int:sid>/feedback", methods=["POST"])
@@ -463,8 +516,18 @@ def fairness_detail(tid):
             vergleich.append({"label": f"{t2['fach']['kuerzel']} · {datum_de(t2['datum'], '%d.%m.')}",
                               "titel": t2["titel"], "wert": round(mittel([e["prozent"] for e in b2])),
                               "aktuell": t2["id"] == tid})
+    for v, t2 in zip(vergleich, [x for x in sorted(D.tests_klasse(t["klasse_id"]), key=lambda x: x["datum"])
+                                 if len(D.bewertet(x["id"])) >= 5]):
+        v["gleiches_fach"] = t2["fach_id"] == t["fach_id"]
     standard = D.standard_grenzen
-    return render_template("fairness_detail.html", t=t, fr=fr, werte=werte, vergleich=vergleich,
+    # Titel des Vergleichsdiagramms: Abstand dieses Tests zu den übrigen
+    if fr.get("klassen_mittel") is not None and fr.get("mittel") is not None:
+        d = round(fr["mittel"] - fr["klassen_mittel"])
+        vtitel = (f"Ø {round(fr['mittel'])} % – {abs(d)} Prozentpunkte {'unter' if d < 0 else 'über'} den übrigen Tests"
+                  if abs(d) >= 3 else f"Ø {round(fr['mittel'])} % – im Rahmen der übrigen Tests der Klasse")
+    else:
+        vtitel = f"Alle Tests der {t['klasse']['name']} im Vergleich"
+    return render_template("fairness_detail.html", t=t, fr=fr, werte=werte, vergleich=vergleich, vtitel=vtitel,
                            stat=D.test_statistik(tid), standard=standard,
                            aktuelle=t["grenzen_liste"])
 

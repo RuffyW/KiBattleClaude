@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, note_dez, note_badge, ampel, avatar, leer with context %}
+{% from "_macros.html" import icon, note_dez, note_badge, ampel, avatar, leer, kopf with context %}
 {% block titel %}{{ sname(s) }}{% endblock %}
 {% block inhalt %}
 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -31,18 +31,19 @@
       ('Ø Note', ('%.1f'|format(a.schnitt))|replace('.', ',') if a.schnitt else '–', ''),
       ('Ø Prozent', ((a.schnitt_prozent|round|int) ~ ' %') if a.schnitt_prozent is not none else '–', ''),
       ('Fehltermine', a.fehltermine|length ~ (' (' ~ a.offen|length ~ ' offen)' if a.offen else ''), 'text-rose-600' if a.fehltermine|length >= 3 else ''),
-      ('Versetzung', ({'ok': 'nicht gefährdet', 'ausgleich': 'Ausgleich nötig', 'gefaehrdet': 'gefährdet'}[a.versetzung] if not (a.versetzung == 'ok' and a.akut) else a.akut|join(', ') ~ ' akut'), ({'ok': 'text-emerald-600', 'ausgleich': 'text-amber-600', 'gefaehrdet': 'text-rose-600'}[a.versetzung] if not (a.versetzung == 'ok' and a.akut) else 'text-amber-600'))
+      ('Versetzung', ({'ok': 'nicht gefährdet', 'ausgleich': 'Ausgleich nötig', 'gefaehrdet': 'gefährdet'}[a.versetzung] if not (a.versetzung == 'ok' and a.akut) else 'akut gefährdet'), ({'ok': 'text-emerald-600', 'ausgleich': 'text-amber-600', 'gefaehrdet': 'text-rose-600'}[a.versetzung] if not (a.versetzung == 'ok' and a.akut) else 'text-amber-600'))
     ] %}
     {% for titel, wert, farbe in kacheln %}
-    <div class="border-slate-100 px-6 py-4 dark:border-slate-800 {{ 'md:border-l' if not loop.first }}"><div class="text-xs text-slate-500">{{ titel }}</div><div class="mt-0.5 text-lg font-bold {{ farbe }}">{{ wert }}</div></div>
+    <div class="border-slate-100 px-6 py-4 dark:border-slate-800 {{ 'md:border-l' if not loop.first }}"><div class="text-xs text-slate-500">{{ titel }}</div><div class="mt-0.5 text-lg font-semibold tracking-tight tabular-nums {{ farbe }}">{{ wert }}</div>{% if titel == 'Versetzung' and a.akut %}<div class="truncate text-xs text-slate-500" title="{{ a.akut|join(', ') }}">{{ a.akut|join(', ') }}</div>{% endif %}</div>
     {% endfor %}
   </div>
 </div>
 
 <div class="grid gap-6 xl:grid-cols-3">
   <div class="karte xl:col-span-2">
-    <div class="karte-kopf"><div class="karte-titel">{{ icon('chart-line', 'h-4 w-4 text-brand-600') }} Notenverlauf je Fach</div><span class="text-xs text-slate-400">Prozent pro Test · Legende klickbar</span></div>
-    <div class="p-5"><div class="h-80">{% if a.ergebnisse %}<canvas id="verlauf"></canvas>{% else %}{{ leer('Noch keine Ergebnisse', 'Sobald Tests bewertet sind, erscheint hier der Verlauf.', 'chart-line') }}{% endif %}</div></div>
+    {{ kopf('Notenverlauf · Prozent je Test', befund.verlauf) }}
+    <div class="px-5 pb-4 pt-3"><div class="h-[26rem]">{% if a.ergebnisse %}<canvas id="verlauf"></canvas>{% else %}{{ leer('Noch keine Ergebnisse', 'Sobald Tests bewertet sind, erscheint hier der Verlauf.', 'chart-line') }}{% endif %}</div>
+      {% if a.ergebnisse %}<p class="mt-2 text-xs text-slate-400">Abfallende Fächer farbig, stabile in Grau. Gestrichelt: Grenze 4/5 (IHK 50 %).</p>{% endif %}</div>
   </div>
   <div class="karte">
     <div class="karte-kopf"><div class="karte-titel">{{ icon('siren', 'h-4 w-4 text-rose-500') }} Frühwarnung</div><span class="text-xs text-slate-400">Begründung</span></div>
@@ -64,16 +65,27 @@
 
 <div class="mt-6 grid gap-6 xl:grid-cols-3">
   <div class="karte">
-    <div class="karte-kopf"><div class="karte-titel">{{ icon('radar', 'h-4 w-4 text-brand-600') }} Stärken & Schwächen</div></div>
-    <div class="p-5"><div class="h-72"><canvas id="radarChart"></canvas></div>
-      <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
-        <div class="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-500/10"><div class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Stärken</div>{% for i in a.staerken %}<div>{{ i.fach.name }} <span class="text-slate-500">({{ i.schnitt_prozent|round|int }} %)</span></div>{% endfor %}</div>
-        <div class="rounded-xl bg-rose-50 p-3 dark:bg-rose-500/10"><div class="text-xs font-semibold text-rose-700 dark:text-rose-300">Schwächen</div>{% for i in a.schwaechen %}<div>{{ i.fach.name }} <span class="text-slate-500">({{ i.schnitt_prozent|round|int }} %)</span></div>{% endfor %}</div>
+    {{ kopf('Ø Prozent je Fach · Strich = Klassenschnitt', befund.vergleich) }}
+    {# Balken statt Netzdiagramm: Längen sind genauer vergleichbar; Farbe nur bei deutlicher Abweichung (±8 Pkt.) #}
+    <div class="space-y-4 px-5 pb-5 pt-4">
+      {% for v in vergleich_faecher %}{% set d = v.wert - v.klasse %}
+      <div>
+        <div class="mb-1.5 flex items-baseline justify-between text-sm">
+          <span class="font-medium">{{ v.fach }}</span>
+          <span class="tabular-nums"><span class="font-semibold">{{ v.wert }} %</span>
+            <span class="ml-1 text-xs {{ 'text-rose-600 dark:text-rose-400' if d <= -8 else ('text-emerald-600 dark:text-emerald-400' if d >= 8 else 'text-slate-400') }}">{{ '+' if d > 0 }}{{ d }}</span></span>
+        </div>
+        <div class="relative h-2 rounded-full bg-slate-100 dark:bg-slate-800">
+          <div class="h-2 rounded-full {{ 'bg-rose-500' if d <= -8 else ('bg-emerald-500' if d >= 8 else 'bg-slate-300 dark:bg-slate-600') }}" style="width:{{ v.wert }}%"></div>
+          <div class="absolute -top-1 h-4 w-0.5 rounded-full bg-slate-900/70 dark:bg-slate-100/70" style="left:calc({{ v.klasse }}% - 1px)" title="Klassenschnitt {{ v.klasse }} %"></div>
+        </div>
       </div>
+      {% else %}{{ leer('Noch keine Ergebnisse', '', 'chart-bar') }}{% endfor %}
+      <p class="pt-1 text-xs text-slate-400">Zahl rechts: Abstand zum Klassenschnitt in Prozentpunkten.</p>
     </div>
   </div>
   <div class="karte xl:col-span-2">
-    <div class="karte-kopf"><div class="karte-titel">{{ icon('graduation-cap', 'h-4 w-4 text-brand-600') }} Zeugnisnoten-Prognose</div><span class="text-xs text-slate-400">gewichteter Schnitt + Trend</span></div>
+    {{ kopf('Zeugnisnoten-Prognose', befund.prognose) }}
     <div class="overflow-x-auto"><table class="tabelle">
       <thead><tr><th>Fach</th><th class="text-center">Bisherige Noten</th><th class="text-right">Ø Note</th><th class="text-center">Trend</th><th class="text-right">Prognose</th><th class="text-center">Zeugnis</th></tr></thead>
       <tbody>
@@ -143,35 +155,46 @@
 {% block skripte %}
 <script>
 (function () {
-  const farben = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899'];
+  // Nur abfallende Fächer bekommen Farbe (Rose-Töne), alle anderen sind Kontext in Grau.
+  const warm = ['#e11d48', '#f97316', '#be123c'];
+  const grau = () => LR.istDunkel() ? '#475569' : '#cbd5e1';
   const linien = {{ linien|tojs }};
+  let wi = 0;
+  linien.forEach(l => l.farbe = l.faellt ? warm[wi++ % warm.length] : null);
   const el = document.getElementById('verlauf');
-  if (el) new Chart(el, {
+  // Direkte Beschriftung am Linienende statt Legende
+  const endLabels = { id: 'endLabels', afterDatasetsDraw(c) {
+    const ctx = c.ctx, belegt = []; ctx.save(); ctx.font = '600 11px Inter, sans-serif'; ctx.textBaseline = 'middle';
+    c.data.datasets.forEach((ds, i) => {
+      const pts = c.getDatasetMeta(i).data; if (!pts.length) return;
+      const p = pts[pts.length - 1]; let y = p.y;
+      while (belegt.some(b => Math.abs(b - y) < 13)) y += 13;
+      belegt.push(y); ctx.fillStyle = ds.borderColor; ctx.fillText(ds.kurz, p.x + 8, y);
+    }); ctx.restore(); } };
+  const grenze = { id: 'grenze', beforeDatasetsDraw(c) {
+    const y = c.scales.y.getPixelForValue(50), ctx = c.ctx;
+    ctx.save(); ctx.strokeStyle = 'rgba(148,163,184,.8)'; ctx.setLineDash([4, 4]); ctx.beginPath();
+    ctx.moveTo(c.chartArea.left, y); ctx.lineTo(c.chartArea.right, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(100,116,139,.9)'; ctx.font = '11px Inter'; ctx.fillText('4/5', c.chartArea.left + 4, y - 7); ctx.restore(); } };
+  let verlauf = null;
+  if (el) verlauf = new Chart(el, {
     type: 'line',
-    data: { datasets: linien.map((l, i) => ({ label: l.fach, data: l.punkte, borderColor: farben[i % 5], backgroundColor: farben[i % 5],
-      tension: .3, borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 7 })) },
+    data: { datasets: linien.map(l => ({ label: l.fach, kurz: l.fach.length > 12 ? l.kuerzel : l.fach, data: l.punkte,
+      borderColor: l.farbe || grau(), backgroundColor: l.farbe || grau(), order: l.farbe ? 0 : 1,
+      tension: .3, borderWidth: l.farbe ? 2.75 : 1.5, pointRadius: l.farbe ? 3.5 : 0, pointHoverRadius: 6 })) },
     options: { maintainAspectRatio: false, parsing: { xAxisKey: 'x', yAxisKey: 'y' },
-      interaction: { mode: 'nearest', intersect: false },
-      plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: {
+      layout: { padding: { right: 72 } }, interaction: { mode: 'nearest', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
         title: c => c[0].raw.titel, label: c => `${c.dataset.label}: ${c.raw.y} % → Note ${c.raw.note}` } } },
-      scales: { x: { type: 'category', labels: [...new Set(linien.flatMap(l => l.punkte.map(p => p.x)))].sort(),
+      scales: { x: { type: 'category', labels: [...new Set(linien.flatMap(l => l.punkte.map(p => p.x)))].sort(), border: { display: false },
                      ticks: { callback: function (v) { const s = this.getLabelForValue(v); return s.slice(8, 10) + '.' + s.slice(5, 7) + '.'; } }, grid: { display: false } },
-                y: { min: 0, max: 100, ticks: { callback: v => v + ' %' }, grid: { color: Chart.defaults.borderColor } } } },
-    plugins: [{ id: 'grenze', beforeDatasetsDraw(c) {
-      const y = c.scales.y.getPixelForValue(50), ctx = c.ctx;
-      ctx.save(); ctx.strokeStyle = 'rgba(220,38,38,.5)'; ctx.setLineDash([5, 5]); ctx.beginPath();
-      ctx.moveTo(c.chartArea.left, y); ctx.lineTo(c.chartArea.right, y); ctx.stroke();
-      ctx.fillStyle = 'rgba(220,38,38,.75)'; ctx.font = '11px Inter'; ctx.fillText('Grenze 4/5 (IHK 50 %)', c.chartArea.left + 6, y - 6); ctx.restore(); } }]
+                y: { min: 0, max: 100, border: { display: false }, ticks: { callback: v => v + ' %', stepSize: 25 }, grid: { color: Chart.defaults.borderColor } } } },
+    plugins: [grenze, endLabels]
   });
-
-  const r = {{ radar|tojs }};
-  new Chart(document.getElementById('radarChart'), {
-    type: 'radar',
-    data: { labels: r.labels, datasets: [
-      { label: 'Schüler:in', data: r.schueler, borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.2)', borderWidth: 2, pointRadius: 3 },
-      { label: 'Klassenschnitt', data: r.klasse, borderColor: '#94a3b8', backgroundColor: 'rgba(148,163,184,.08)', borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0 }] },
-    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } },
-      scales: { r: { min: 0, max: 100, ticks: { display: false, stepSize: 25 }, grid: { color: Chart.defaults.borderColor }, angleLines: { color: Chart.defaults.borderColor }, pointLabels: { font: { size: 11, weight: '600' } } } } }
+  document.addEventListener('lr:theme', () => {
+    if (!verlauf) return;
+    verlauf.data.datasets.forEach((ds, i) => { if (!linien[i].farbe) ds.borderColor = ds.backgroundColor = grau(); });
+    verlauf.update('none');
   });
 
   // KI-Feedback
